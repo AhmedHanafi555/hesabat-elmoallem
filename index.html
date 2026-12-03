@@ -131,22 +131,58 @@ ol{padding-inline-start:22px;margin:6px 0}
 
 <section id="v-tools" class="hide">
   <div class="card">
+    <h2>نوع المعدن</h2>
+    <select id="mat">
+      <option value="7850" selected>حديد صلب (كربون) 7850</option>
+      <option value="7930">ستانلس 304 = 7930</option>
+      <option value="7980">ستانلس 316 = 7980</option>
+      <option value="2700">ألومنيوم 2700</option>
+      <option value="7200">زهر (حديد زهر) 7200</option>
+      <option value="8960">نحاس أحمر 8960</option>
+      <option value="8500">نحاس أصفر (برونز/براص) 8500</option>
+    </select>
+    <p class="note" id="matNote"></p>
+    <label for="qty" style="margin-top:8px">العدد (قطع)</label><input id="qty" inputmode="decimal" value="1">
+  </div>
+  <div class="card">
     <h2>وزن لوح صاج</h2>
     <div class="fields">
       <div><label for="wL">الطول (مم)</label><input id="wL" inputmode="decimal" value="2000"></div>
       <div><label for="wW">العرض (مم)</label><input id="wW" inputmode="decimal" value="1000"></div>
       <div class="full"><label for="wT">السمك (مم)</label><input id="wT" inputmode="decimal" value="3"></div>
     </div>
-    <p class="res" style="margin:10px 0 0"><span class="res"><div class="hl"><span>الوزن</span><b id="wOut">-</b><u>كجم</u></div></span></p>
+    <div class="res" style="margin-top:10px"><div class="hl"><span>وزن القطعة</span><b id="wOut">-</b><u>كجم</u></div><div><span>الإجمالي</span><b id="wTot">-</b><u>كجم</u></div></div>
   </div>
   <div class="card">
-    <h2>وزن سيخ حديد</h2>
+    <h2>وزن سيخ / عمود دائري مصمت</h2>
     <div class="fields">
       <div><label for="bD">القطر (مم)</label><input id="bD" inputmode="decimal" value="12"></div>
       <div><label for="bL">الطول (م)</label><input id="bL" inputmode="decimal" value="12"></div>
     </div>
-    <div class="res" style="margin-top:10px"><div class="hl"><span>وزن السيخ</span><b id="bOut">-</b><u>كجم</u></div><div><span>عدد الأسياخ في الطن</span><b id="bTon">-</b></div></div>
-    <p class="note">وزن المتر = قطر² ÷ 162 (تقريبي)</p>
+    <div class="res" style="margin-top:10px"><div class="hl"><span>وزن القطعة</span><b id="bOut">-</b><u>كجم</u></div><div><span>وزن المتر</span><b id="bM">-</b><u>كجم/م</u></div><div><span>الإجمالي</span><b id="bTot">-</b><u>كجم</u></div><div><span>عدد القطع في الطن</span><b id="bTon">-</b></div></div>
+  </div>
+  <div class="card">
+    <h2>وزن ماسورة دائرية</h2>
+    <div class="fields">
+      <div><label for="pD">القطر الخارجي (مم)</label><input id="pD" inputmode="decimal" value="60"></div>
+      <div><label for="pTk">سمك الجدار (مم)</label><input id="pTk" inputmode="decimal" value="3"></div>
+      <div class="full"><label for="pLn">الطول (م)</label><input id="pLn" inputmode="decimal" value="6"></div>
+    </div>
+    <div class="res" style="margin-top:10px"><div class="hl"><span>وزن القطعة</span><b id="pOut">-</b><u>كجم</u></div><div><span>وزن المتر</span><b id="pM">-</b><u>كجم/م</u></div><div><span>الإجمالي</span><b id="pTot">-</b><u>كجم</u></div></div>
+  </div>
+  <div class="card">
+    <h2>وزن بروفيل صندوقي (مربع / مستطيل)</h2>
+    <label for="bxP">مقاس جاهز (بالسم)</label>
+    <select id="bxP"><option value="">اختار أو اكتب المقاس تحت</option><option value="20,20">2×2</option><option value="25,25">2.5×2.5</option><option value="30,30">3×3</option><option value="40,40">4×4</option><option value="50,50">5×5</option><option value="60,60">6×6</option><option value="80,80">8×8</option><option value="100,100">10×10</option><option value="150,150">15×15</option><option value="20,40">2×4</option><option value="30,60">3×6</option><option value="40,80">4×8</option><option value="50,100">5×10</option></select>
+    <div class="fields" style="margin-top:8px">
+      <div><label for="xA">العرض (مم)</label><input id="xA" inputmode="decimal" value="40"></div>
+      <div><label for="xB">الارتفاع (مم)</label><input id="xB" inputmode="decimal" value="40"></div>
+      <div><label for="xT">سمك الجدار (مم)</label><input id="xT" inputmode="decimal" value="2"></div>
+      <div><label for="xL">الطول (م)</label><input id="xL" inputmode="decimal" value="6"></div>
+      <div class="full"><label for="xR">زوايا البروفيل</label><select id="xR"><option value="2" selected>مدورة (نصف القطر الخارجي = ٢ × السمك)</option><option value="1.5">مدورة (١.٥ × السمك)</option><option value="0">حادة (من غير تدوير)</option></select></div>
+    </div>
+    <div class="res" style="margin-top:10px"><div class="hl"><span>وزن القطعة</span><b id="xOut">-</b><u>كجم</u></div><div><span>وزن المتر</span><b id="xM">-</b><u>كجم/م</u></div><div><span>الإجمالي</span><b id="xTot">-</b><u>كجم</u></div><div><span>مساحة القطاع</span><b id="xA2">-</b><u>مم²</u></div></div>
+    <p class="note">المقاس الجاهز بالسم (٣×٣ = ٣٠×٣٠ مم). أوزان المصانع ممكن تفرق شوية حسب التدوير والسمك الفعلي.</p>
   </div>
 </section>
 
@@ -299,6 +335,13 @@ function elbow(D, alphaDeg, R, N, n) {
   res.area = Math.PI * D * res.pathLen;
   return res;
 }
+function metalKgPerMm3(rho) { return rho * 1e-9; } // rho kg/m3 -> kg/mm3
+function boxArea(a, b, t, ro) { // outer a x b, wall t, outer corner radius ro (inner = ro - t, min 0)
+  var ri = Math.max(ro - t, 0), A = a * b - (a - 2 * t) * (b - 2 * t);
+  if (ro > 0) A -= (4 - Math.PI) * (ro * ro - ri * ri);
+  return A;
+}
+function pipeArea(D, t) { return Math.PI / 4 * (D * D - Math.pow(D - 2 * t, 2)); }
 function steelWeightKg(areaMm2, tMm) { return areaMm2 * tMm * 7.85e-6; } // 7850 kg/m3
 function d3(a, b) { var dx = a[0] - b[0], dy = a[1] - b[1], dz = a[2] - b[2]; return Math.sqrt(dx * dx + dy * dy + dz * dz); }
 function area3(a, b, c) { // 3D triangle area
@@ -424,7 +467,7 @@ function obliqueCut(D, alphaDeg, L, n) { // L = length at shortest point
   res.area = Math.PI * D * (L + r * tn);
   return res;
 }
-if (false && typeof module !== 'undefined') module.exports = { frustum: frustum, frustumPoints: frustumPoints, elbow: elbow, steelWeightKg: steelWeightKg };
+if (false && typeof module !== 'undefined') module.exports = { boxArea: boxArea, pipeArea: pipeArea, frustum: frustum, frustumPoints: frustumPoints, elbow: elbow, steelWeightKg: steelWeightKg };
 
 
 // ===== helpers =====
@@ -813,12 +856,21 @@ function printSvg(id) {
 
 // ===== tools =====
 function tools() {
+  var rho = parseFloat($('mat').value), k = metalKgPerMm3(rho), q = num('qty'); if (!(q > 0)) q = 1;
+  var nm = $('mat').options[$('mat').selectedIndex].text;
+  $('matNote').textContent = 'الكثافة المستخدمة: ' + rho + ' كجم/م³';
   var L = num('wL'), W = num('wW'), T = num('wT');
-  $('wOut').textContent = (L > 0 && W > 0 && T > 0) ? f2(L * W * T * 7.85e-6) : '-';
+  if (L > 0 && W > 0 && T > 0) { var w = L * W * T * k; $('wOut').textContent = f2(w); $('wTot').textContent = f2(w * q); } else { $('wOut').textContent = '-'; $('wTot').textContent = '-'; }
   var d = num('bD'), l = num('bL');
-  if (d > 0 && l > 0) { var kg = d * d / 162 * l; $('bOut').textContent = f2(kg); $('bTon').textContent = Math.floor(1000 / kg); } else { $('bOut').textContent = '-'; $('bTon').textContent = '-'; }
+  if (d > 0 && l > 0) { var m = Math.PI / 4 * d * d * 1000 * k, kg = m * l; $('bM').textContent = f2(m); $('bOut').textContent = f2(kg); $('bTot').textContent = f2(kg * q); $('bTon').textContent = Math.floor(1000 / kg); } else { ['bM', 'bOut', 'bTot', 'bTon'].forEach(function (i) { $(i).textContent = '-'; }); }
+  var pd = num('pD'), pt = num('pTk'), pl = num('pLn');
+  if (pd > 0 && pt > 0 && pt * 2 < pd && pl > 0) { var pm = pipeArea(pd, pt) * 1000 * k; $('pM').textContent = f2(pm); $('pOut').textContent = f2(pm * pl); $('pTot').textContent = f2(pm * pl * q); } else { ['pM', 'pOut', 'pTot'].forEach(function (i) { $(i).textContent = '-'; }); }
+  var xa = num('xA'), xb = num('xB'), xt = num('xT'), xl = num('xL'), xr = parseFloat($('xR').value) * xt;
+  if (xa > 0 && xb > 0 && xt > 0 && xt * 2 < Math.min(xa, xb) && xl > 0) { var ar = boxArea(xa, xb, xt, xr), xm = ar * 1000 * k; $('xA2').textContent = f1(ar); $('xM').textContent = f2(xm); $('xOut').textContent = f2(xm * xl); $('xTot').textContent = f2(xm * xl * q); } else { ['xA2', 'xM', 'xOut', 'xTot'].forEach(function (i) { $(i).textContent = '-'; }); }
 }
-['wL', 'wW', 'wT', 'bD', 'bL'].forEach(function (i) { $(i).oninput = tools; }); tools();
+['mat', 'qty', 'wL', 'wW', 'wT', 'bD', 'bL', 'pD', 'pTk', 'pLn', 'xA', 'xB', 'xT', 'xL', 'xR'].forEach(function (i) { $(i).oninput = tools; $(i).onchange = tools; });
+$('bxP').onchange = function () { var v = this.value; if (v) { var p = v.split(','); $('xA').value = p[0]; $('xB').value = p[1]; tools(); } };
+tools();
 drawFrDiag(); drawElDiag();
 // ===== PWA: install + auto-update =====
 if ('serviceWorker' in navigator) {
