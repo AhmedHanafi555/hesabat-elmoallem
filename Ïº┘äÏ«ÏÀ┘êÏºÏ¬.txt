@@ -1,0 +1,29 @@
+رفع حاسبة المعلم على GitHub وتفعيل Pages (من الموبايل)
+
+1) افتح github.com وسجّل دخول بحسابك AhmedHanafi555.
+2) دوس على علامة + فوق، واختار New repository.
+3) اسم الريبو: hesabat-elmoallem   (حروف صغيرة ومن غير مسافات).
+4) اختار Public. من غير ما تعلّم على أي حاجة تانية. دوس Create repository.
+5) في الصفحة الجديدة دوس على: uploading an existing file (أو Add file ثم Upload files).
+6) ارفع الملفات دي كلها مع بعض (من غير فولدرات، كلها في نفس المستوى):
+   index.html
+   manifest.webmanifest
+   sw.js
+   icon-192.png
+   icon-512.png
+   icon-180.png
+   icon-maskable-512.png
+   (لو بعتلك zip: فك الضغط الأول، ورفع الملفات اللي جواه مش الـ zip نفسه)
+7) انزل لتحت ودوس Commit changes.
+8) ادخل Settings (إعدادات الريبو) ثم Pages.
+9) تحت Build and deployment: Source اختار Deploy from a branch.
+10) Branch اختار main والفولدر / (root) ودوس Save.
+11) استنى دقيقة أو اتنين وارجع لنفس الصفحة، هيظهر لينك التطبيق:
+    https://ahmedhanafi555.github.io/hesabat-elmoallem/
+12) افتح اللينك في كروم على الموبايل، وبعدين القايمة (التلات نقط) ثم Install app أو Add to Home screen.
+13) افتحه من الأيقونة مرة واحدة وإنت أونلاين، وبعدها هيشتغل من غير نت.
+
+التحديث بعد كده:
+- ادخل الريبو، دوس على index.html ثم القلم أو Upload files واستبدل الملف، وCommit.
+- غيّر رقم VERSION في أول ملف sw.js (مثلاً v3) عشان الموبايل يستبدل النسخة القديمة تلقائي.
+- افتح التطبيق وإنت أونلاين، هيتحدث لوحده ويعمل ريفريش مرة.
