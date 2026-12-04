@@ -1919,6 +1919,7 @@ if (typeof module !== 'undefined') module.exports = S6;
   defView({
     id: 'cy', title: 'أسطوانة / ماسورة', icon: '<path d="M18 22 L18 58 A22 7 0 0 0 62 58 L62 22 Z" fill="url(#gH)"' + ST + '/><ellipse cx="40" cy="22" rx="22" ry="7" fill="url(#gT)"' + ST + '/>',
     fields: [{ id: 'D', label: 'D القطر (مم)', val: 200 }, { id: 'L', label: 'L الطول (مم)', val: 500 }, THK, MODE],
+    hint: 'لو طاقة / كولر دايري على سطح مستوي (دكت مستطيل): فرد الكولر هو نفس فرد الأسطوانة ده، والفتحة في السطح دايرة قطرها D.',
     diag: '<path d="M80 40 L80 140 A70 16 0 0 0 220 140 L220 40 Z" fill="#cfd8dc" stroke="#263238" stroke-width="2.5"/><ellipse cx="150" cy="40" rx="70" ry="16" fill="#eceff1" stroke="#263238" stroke-width="2.5"/><text x="150" y="30" text-anchor="middle" font-size="15" font-weight="700" fill="#e8590c">D</text><text x="240" y="95" font-size="15" font-weight="700" fill="#e8590c">L</text>',
     calc: function (p, out) {
       var t = V(p, 'T'), D0 = V(p, 'D'), L = V(p, 'L');
@@ -1968,7 +1969,7 @@ if (typeof module !== 'undefined') module.exports = S6;
   // ===== 3. Y: two branches =====
   defView({
     id: 'yy', title: 'Y فرعين / بنطلون', icon: '<rect x="8" y="34" width="26" height="22" rx="3" fill="url(#gH)"' + ST + '/><path d="M34 36 L66 10 L74 22 L40 46 Z" fill="url(#gV)"' + ST + '/><path d="M34 54 L66 80 L74 68 L40 44 Z" fill="url(#gV)"' + ST + '/>',
-    fields: [{ id: 'K', label: 'النوع', opts: [['br', 'بنطلون: الأساسية بتنتهي والفرعين بيطلعوا'], ['tw', 'فرعين قدام بعض على ماسورة مكملة']], val: 'br', full: true }, { id: 'Dm', label: 'قطر الماسورة الأساسية', val: 500 }, { id: 'Db', label: 'قطر كل فرع', val: 200 }, { id: 'A', label: 'β زاوية كل فرع عن المحور (درجة)', val: 30 }, { id: 'L', label: 'L طول محور الفرع', val: 600 }, { id: 'n', label: 'عدد القسمات (n)', opts: [[8, 8], [12, 12], [16, 16], [24, 24]], val: 12 }, THK, MODE],
+    fields: [{ id: 'K', label: 'النوع', opts: [['br', 'بنطلون: الأساسية بتنتهي والفرعين بيطلعوا'], ['tw', 'فرعين قدام بعض على ماسورة مكملة (صليب ٤ اتجاهات لو β = ٩٠)']], val: 'br', full: true }, { id: 'Dm', label: 'قطر الماسورة الأساسية', val: 500 }, { id: 'Db', label: 'قطر كل فرع', val: 200 }, { id: 'A', label: 'β زاوية كل فرع عن المحور (درجة)', val: 30 }, { id: 'L', label: 'L طول محور الفرع', val: 600 }, { id: 'n', label: 'عدد القسمات (n)', opts: [[8, 8], [12, 12], [16, 16], [24, 24]], val: 12 }, THK, MODE],
     hint: 'بنطلون: الفرع بيتقطع بمستوى عمودي على الأساسية عند نقطة اللمس بين الفرعين. الفرعين زي بعض (متماثلين).',
     diag: '<rect x="20" y="70" width="90" height="50" rx="6" fill="#cfd8dc" stroke="#263238" stroke-width="2.5"/><path d="M110 74 L250 20 L270 52 L110 96 Z" fill="#eceff1" stroke="#263238" stroke-width="2.5"/><path d="M110 94 L250 164 L270 132 L110 116 Z" fill="#eceff1" stroke="#263238" stroke-width="2.5"/><text x="155" y="100" font-size="15" font-weight="700" fill="#e8590c">β</text>',
     calc: function (p, out) {
@@ -2119,6 +2120,7 @@ if (typeof module !== 'undefined') module.exports = S6;
   defView({
     id: 'fl', title: 'فلانشة / حلقة', icon: '<circle cx="40" cy="40" r="28" fill="url(#gH)"' + ST + '/><circle cx="40" cy="40" r="11" fill="var(--bg)"' + ST + '/><circle cx="40" cy="16" r="3" fill="var(--bg)"/><circle cx="64" cy="40" r="3" fill="var(--bg)"/><circle cx="40" cy="64" r="3" fill="var(--bg)"/><circle cx="16" cy="40" r="3" fill="var(--bg)"/>',
     fields: [{ id: 'OD', label: 'القطر الخارجي', val: 200 }, { id: 'ID', label: 'القطر الداخلي', val: 60 }, { id: 'P', label: 'قطر دايرة الخرزق (PCD)', val: 150 }, { id: 'N', label: 'عدد الخرزق', opts: [[3, 3], [4, 4], [6, 6], [8, 8], [10, 10], [12, 12], [16, 16], [20, 20]], val: 8 }, { id: 'd', label: 'قطر الخرم', val: 18 }, THK],
+    hint: 'فلانشة أو حلقة مسطحة (رينج): الجدول بيدي مكان كل خرم (س وص من السنتر) والوتر بين خرمين للتعليم بالفرجار.',
     diag: '<circle cx="150" cy="95" r="80" fill="#cfd8dc" stroke="#263238" stroke-width="2.5"/><circle cx="150" cy="95" r="26" fill="#0d2a4a" stroke="#263238" stroke-width="2.5"/><circle cx="150" cy="95" r="58" fill="none" stroke="#e8590c" stroke-dasharray="6 4"/><circle cx="150" cy="37" r="7" fill="#0d2a4a"/><circle cx="208" cy="95" r="7" fill="#0d2a4a"/><circle cx="150" cy="153" r="7" fill="#0d2a4a"/><circle cx="92" cy="95" r="7" fill="#0d2a4a"/>',
     calc: function (p, out) {
       var t = V(p, 'T'), OD = V(p, 'OD'), ID = V(p, 'ID'), P = V(p, 'P'), N = parseInt(VS(p, 'N'), 10), dd = V(p, 'd');
@@ -2475,11 +2477,18 @@ if (typeof module !== 'undefined') module.exports = S6;
 
   // 12 stairs
   simple({ id: 'st', title: 'سلم مستقيم / لولبي', icon: '<path d="M8 66 L8 52 L24 52 L24 38 L40 38 L40 24 L56 24 L56 10 L72 10 L72 66 Z" fill="url(#gH)"' + ST + '/>',
-    fields: [{ id: 'K', label: 'النوع', opts: [['sr', 'سلم مستقيم'], ['sp', 'سلم لولبي']], val: 'sr', full: true }, { id: 'Ht', label: 'الارتفاع الكلي (دور لدور)', val: 2800 }, { id: 'ri', label: 'الصعاد المطلوب (للمستقيم)', val: 175 }, { id: 'go', label: 'العمق (للمستقيم)', val: 260 }, { id: 'Ro', label: 'نصف قطر الخارج (للولبي)', val: 700 }, { id: 'Ri', label: 'نصف قطر العمود (للولبي)', val: 100 }, { id: 'pt', label: 'درجات في اللفة (لولبي)', val: 14 }, { id: 'ns', label: 'عدد الدرجات الكلي (لولبي)', val: 16 }],
+    fields: [{ id: 'K', label: 'النوع', opts: [['sr', 'سلم مستقيم'], ['sp', 'سلم لولبي'], ['ra', 'رمبة / منحدر']], val: 'sr', full: true }, { id: 'Ht', label: 'الارتفاع الكلي (دور لدور)', val: 2800 }, { id: 'ri', label: 'الصعاد المطلوب (للمستقيم)', val: 175 }, { id: 'go', label: 'العمق (للمستقيم)', val: 260 }, { id: 'rn', label: 'الامتداد الأفقي (للرمبة)', val: 3600 }, { id: 'Ro', label: 'نصف قطر الخارج (للولبي)', val: 700 }, { id: 'Ri', label: 'نصف قطر العمود (للولبي)', val: 100 }, { id: 'pt', label: 'درجات في اللفة (لولبي)', val: 14 }, { id: 'ns', label: 'عدد الدرجات الكلي (لولبي)', val: 16 }],
+    hint: 'مستقيم: الارتفاع والصعاد المطلوب ← عدد الدرجات والميل وطول الوتر. لولبي: أنصاف الأقطار والدرجات. رمبة: الارتفاع والامتداد الأفقي ← ميل الرمبة وطول المنحدر.',
     calc: function (p, out) {
       var k = VS(p, 'K'), Ht = V(p, 'Ht'), h = '';
       if (!(Ht > 0)) { bad(out, 'راجع الارتفاع.'); return; }
-      if (k === 'sr') {
+      if (k === 'ra') {
+        var rn = V(p, 'rn'); if (!(rn > 0)) { bad(out, 'راجع الامتداد الأفقي.'); return; }
+        var ang = Math.atan2(Ht, rn) * 180 / Math.PI, hyp = Math.sqrt(Ht * Ht + rn * rn), ratio = rn / Ht;
+        h += res([['ميل الرمبة', f2(ang), 'درجة', true], ['النسبة (١ : س)', f2(ratio), '', true], ['طول المنحدر (الوتر)', f1(hyp), 'مم', true], ['الارتفاع', f1(Ht), 'مم'], ['الامتداد الأفقي', f1(rn), 'مم']]);
+        h += card('ملاحظة', '<p class="note">رمبة مريحة للمشي: ١ : ٦ لـ ١ : ٨. كرسي متحرك: ١ : ١٢ أو أفض. النسبة = الامتداد الأفقي ÷ الارتفاع.</p>');
+        show_(out, h);
+      } else if (k === 'sr') {
         var ri = V(p, 'ri'), go = V(p, 'go'); if (!(ri > 0 && go > 0)) { bad(out, 'راجع الأرقام.'); return; }
         var s = S3.stairsStraight(Ht, ri, go);
         h += res([['عدد الدرجات', String(s.n), '', true], ['الصعاد الفعلي', f1(s.riser), 'مم', true], ['العمق', f1(go), 'مم'], ['الميل', f1(s.angleDeg), 'درجة'], ['طول الوتر (الجانب)', f1(s.stringer), 'مم', true], ['الامتداد الأفقي', f1(s.run), 'مم'], ['٢×صعاد+عمق', f1(s.tread2r), 'مم']]);
@@ -2642,13 +2651,14 @@ if (typeof module !== 'undefined') module.exports = S6;
       var R = V(p, 'R'), d = V(p, 'd'), y = V(p, 'y'), z = V(p, 'z'), L = V(p, 'L'), n = parseInt(VS(p, 'n'), 10), t = V(p, 'T');
       if (!(R > 0 && d > 0 && L > 0 && t >= 0) || isNaN(y) || isNaN(z)) { bad(out, 'راجع الأرقام.'); return; }
       var q = S4.pipeOnSphere(R, d / 2, y, z, L, n); if (!q.ok) { bad(out, q.why === 'short' ? 'L صغير: الماسورة لازم توصل لبره الكورة.' : 'الماسورة بتخرج برا الكورة: صغّر القطر أو الإزاحة.'); return; }
-      var w = steelWeightKg(q.width * (L - R) , t), fine = [], i, r = d / 2;
+      var area = 0; q.ord.forEach(function (o, i) { if (i) area += (o.h + q.ord[i - 1].h) / 2 * (o.x - q.ord[i - 1].x); });
+      var w = steelWeightKg(area, t), fine = [], i, r = d / 2;
       for (i = 0; i <= 120; i++) { var th = 2 * Math.PI * i / 120, yy = y + r * Math.cos(th), zz = z + r * Math.sin(th); fine.push([q.width * i / 120, L - Math.sqrt(R * R - yy * yy - zz * zz)]); }
-      var h = res([['عرض فرد الماسورة', f1(q.width), 'مم', true], ['أطول ضلع', f1(q.hMax), 'مم', true], ['أقصر ضلع', f1(q.hMin), 'مم']]);
+      var h = res([['عرض فرد الماسورة', f1(q.width), 'مم', true], ['أطول ضلع', f1(q.hMax), 'مم', true], ['أقصر ضلع', f1(q.hMin), 'مم'], ['مساحة الصاج', f1(area / 100), 'سم²'], ['الوزن', f2(w), 'كجم']]);
       h += card('فرد الماسورة (مقاس حقيقي)', stripSvg(q.width, q.ord, n, 'psSvg', fine) + '<p class="note">الأبعاد ' + f1(q.width) + ' × ' + f1(q.hMax) + ' مم.</p>' + btns(p));
       h += card('جدول الارتفاعات', ordTable(q.ord.map(function (o) { return [o.x, o.h]; }), ['المسافة', 'الارتفاع']));
       h += card('علامة الفتحة على الكورة', '<p class="note">من قطب الكورة (النقطة اللي عليها محور الماسورة لو بتعدي السنتر): المسافة على سطح الكورة (قوس) والزاوية حواليها.</p>' + tbl(['#', 'مسافة قوس', 'زاوية'], q.hole.slice(0, n).map(function (k, i) { return [i, f1(k.arc), f1(k.az) + '°']; })));
-      finish(p, out, h, 'psSvg', 'ماسورة على كورة\nR=' + f1(R) + ' d=' + f1(d) + ' L=' + f1(L) + '\nعرض الفرد ' + f1(q.width) + ' أطول/أقصر ' + f1(q.hMax) + '/' + f1(q.hMin));
+      finish(p, out, h, 'psSvg', 'ماسورة على كورة\nR=' + f1(R) + ' d=' + f1(d) + ' L=' + f1(L) + '\nعرض الفرد ' + f1(q.width) + ' أطول/أقصر ' + f1(q.hMax) + '/' + f1(q.hMin) + '\nالوزن ' + f2(w) + ' كجم');
     } });
   simple({ id: 'ge', title: 'كوع مقسوم عادي / مخفض', icon: '<path d="M10 66 L10 44 L24 30 L44 12 L64 12 L64 36 L48 36 L38 46 L30 54 L30 66 Z" fill="url(#gH)"' + ST + '/>',
     fields: [{ id: 'D1', label: 'القطر عند البداية', val: 300 }, { id: 'D2', label: 'القطر عند النهاية (زي البداية = كوع عادي)', val: 200 }, { id: 'A', label: 'زاوية الكوع (درجة)', val: 90 }, { id: 'R', label: 'R نصف قطر خط المنتصف', val: 400 }, { id: 'N', label: 'عدد القطع', opts: [[2, 2], [3, 3], [4, 4], [5, 5], [6, 6], [7, 7]], val: 4 }, { id: 's1', label: 'مستقيم أول', val: 0 }, { id: 's2', label: 'مستقيم تاني', val: 0 }, { id: 'm', label: 'دقة القسمات', opts: [[8, 8], [12, 12], [16, 16], [24, 24]], val: 12 }, THK],
@@ -2727,15 +2737,15 @@ var CATALOG = [
 ['تيهات وفروع', 'فرع مستطيل على ماسورة مدورة (سرج)', 'b', 'sd'],
 ['تيهات وفروع', 'ماسورة على ماسورة بقطرين وإزاحة (فتحة وفرع)', 'b', 'ta'],
 ['مخاريط', 'مخروط كامل (قطاع)', 'b', 'cone'],
-['مخاريط', 'مخروط مقطوع / مخفض متحد المحور', 'b', 'frustum'],
-['مخاريط', 'مخروط لا مركزي / مخفض مائل (ردة لا مركزية) بإزاحة', 'b', 'ecc'],
-['مخاريط', 'مخروط مائل بقاعدة بيضاوية', 'b', 'ov'],
+['مخاريط', 'مسلوب مركزي: مخروط مقطوع / مخفض متحد المحور', 'b', 'frustum'],
+['مخاريط', 'مسلوب لا مركزي: مخروط مائل / مخفض مائل (ردة لا مركزية) بإزاحة', 'b', 'ecc'],
+['مخاريط', 'مسلوب لا مركزي: مخروط مائل بقاعدة بيضاوية', 'b', 'ov'],
 ['مخاريط', 'مخروط مقطوع بزاوية', 'b', 'cc'],
-['مخاريط', 'مخروط مائل مقطوع', 'b', 'ov'],
+['مخاريط', 'مسلوب لا مركزي: مخروط مائل مقطوع', 'b', 'ov'],
 ['مخاريط', 'قمع (مخروط + رقبة) وقطاع حلقة', 'b', 'cs'],
 ['مخاريط', 'مخروط من الخط المائل والزاوية (غطاء / أباجورة)', 'b', 'cs'],
-['مخاريط', 'مخروط قاعدته بيضاوية وقمته دايرة', 'b', 'ov'],
-['مخاريط', 'مخروط مائل بقمة بيضاوية', 'b', 'ov'],
+['مخاريط', 'مسلوب لا مركزي: مخروط قاعدته بيضاوية وقمته دايرة', 'b', 'ov'],
+['مخاريط', 'مسلوب لا مركزي: مخروط مائل بقمة بيضاوية', 'b', 'ov'],
 ['أهرام', 'هرم مربع / هرم مقطوع', 'b', 'pyr'],
 ['أهرام', 'هرم مقطوع مستطيل غير متساوي', 'b', 'rt'],
 ['أهرام', 'هرم مائل (الرأس مزاح)', 'b', 'ap'],
@@ -2802,7 +2812,7 @@ var CATALOG = [
 ['سقف ومجاري ومنتجات', 'غطاء مخروطي بفتحة ماسورة رأسية (مدخنة)', 'b', 'ch'],
 ['سقف ومجاري ومنتجات', 'صفيحة مجعدة (تموج) وطول الفرد', 'b', 'rm'],
 ['سقف ومجاري ومنتجات', 'خزان اسطواني بقاعين بيضاويين (حجم ومساحة وفرد القرص)', 'b', 'tk'],
-['مخاريط', 'ردة لا مركزية بضلع مستقيم (مسلوب من جنب واحد)', 'b', 'er'],
+['مخاريط', 'مسلوب لا مركزي بضلع مستقيم (ردة لا مركزية من جنب واحد)', 'b', 'er'],
 ['مخاريط', 'سطل / جردل (مخروط مقطوع + قاع دايري)', 'b', 'sl'],
 ];
 
@@ -2957,7 +2967,7 @@ var CATALOG = [
   simple({ id: 've', title: 'كوع مستطيل بشفرات توجيه (فينز)', icon: '<path d="M14 66 L14 14 L66 14 L66 40 L40 40 L40 66 Z" fill="url(#gH)"' + ST + '/><path d="M20 62 Q20 20 62 20" fill="none" stroke="var(--o)" stroke-width="3"/>',
     fields: [{ id: 'W', label: 'W عرض الدكت في مستوى الكوع', val: 400 }, { id: 'D', label: 'D عمق الدكت (عرض الشفرة)', val: 300 }, { id: 'Ri', label: 'Ri نصف قطر الداخل', val: 100 }, { id: 'N', label: 'عدد الشفرات', val: 3 }, { id: 'tl', label: 'ذيل الشفرة من كل طرف', val: 25 }, { id: 'A', label: 'زاوية الكوع (درجة)', val: 90 }, THK],
     hint: 'الشفرات أرباع دواير والمسافات متساوية بين الجدران والشفرات. الشفرة = شريط عرضه D وطوله القوس + الذيلين. الخد مسطح بالشكل الحقيقي.',
-    diag: P('M40 170 L40 40 L260 40 L260 110 L150 110 L150 170 Z', '#eceff1') + '<path d="M70 170 Q70 70 170 70 L260 70" fill="none" stroke="#e8590c" stroke-width="3"/>' + T(150, 30, 'W') + T(25, 110, 'Ri', 'end'),
+    diag: P('M40 170 L40 40 L260 40 L260 110 L150 110 L150 170 Z', '#eceff1') + '<path d="M70 170 Q70 70 170 70 L260 70" fill="none" stroke="#e8590c" stroke-width="3"/>' + T(150, 30, 'W') + T(58, 150, 'Ri', 'start'),
     calc: function (p, out) {
       var W = V(p, 'W'), D = V(p, 'D'), Ri = V(p, 'Ri'), N = Math.round(V(p, 'N')), tl = V(p, 'tl'), A = V(p, 'A'), t = V(p, 'T');
       var q = S6.vaneElbow(W, D, Ri, N, tl, A); if (!q.ok || !(t >= 0)) { bad(out, 'راجع الأرقام.'); return; }
@@ -2976,7 +2986,7 @@ var CATALOG = [
   simple({ id: 'hc', title: 'مزلقة / مجرى لولبي (شوت)', icon: '<path d="M20 60 Q40 70 60 60 Q40 48 20 40 Q40 50 60 40 Q40 30 20 20" fill="none" stroke="var(--o)" stroke-width="5"/>',
     fields: [{ id: 'Do', label: 'القطر الخارج', val: 800 }, { id: 'Di', label: 'قطر العمود الداخلي', val: 200 }, { id: 'p', label: 'الخطوة (الارتفاع في لفة)', val: 400 }, { id: 'n', label: 'عدد اللفات', val: 3 }, { id: 'hw', label: 'ارتفاع الجدار الخارجي', val: 100 }, THK],
     hint: 'الأرضية لولب (زي الأوجر) بتتفرد قطاع حلقة. الجدار الخارجي شريط بيتفرد متوازي أضلاع. لو اللفات كتير اعمل القطع لفة لفة.',
-    diag: '<path d="M60 160 Q150 190 240 160 Q150 130 60 110 Q150 140 240 110 Q150 80 60 60" fill="none" stroke="#263238" stroke-width="10"/><path d="M60 160 Q150 190 240 160 Q150 130 60 110 Q150 140 240 110 Q150 80 60 60" fill="none" stroke="#cfd8dc" stroke-width="6"/>' + T(150, 24, 'الخطوة', 'middle'),
+    diag: '<rect x="140" y="20" width="20" height="150" fill="#b0bec5" stroke="#263238" stroke-width="2"/>' + [0, 1, 2].map(function (k) { var y = 150 - k * 45; return '<path d="M50 ' + y + ' Q150 ' + (y + 28) + ' 250 ' + (y - 22) + '" fill="none" stroke="#263238" stroke-width="12" stroke-linecap="round"/><path d="M50 ' + y + ' Q150 ' + (y + 28) + ' 250 ' + (y - 22) + '" fill="none" stroke="#cfd8dc" stroke-width="7" stroke-linecap="round"/>'; }).join('') + T(266, 74, 'الخطوة') + '<line x1="266" y1="128" x2="266" y2="83" stroke="#e8590c" stroke-width="2"/>',
     calc: function (p, out) {
       var Do = V(p, 'Do'), Di = V(p, 'Di'), pt = V(p, 'p'), n = V(p, 'n'), hw = V(p, 'hw'), t = V(p, 'T');
       var c = S6.chute(Do, Di, pt, n, hw); if (!c.ok || !(t >= 0)) { bad(out, 'راجع الأرقام: القطر الخارج أكبر من الداخلي.'); return; }
@@ -2994,7 +3004,7 @@ var CATALOG = [
   simple({ id: 'wn', title: 'سلم دوران بدرجات مروحية (وينديرز)', icon: '<path d="M14 66 L66 66 L66 14 Z M14 66 L66 40" fill="url(#gH)"' + ST + '/>',
     fields: [{ id: 'W', label: 'W عرض السلم (مربع الكوع)', val: 900 }, { id: 'N', label: 'عدد الدرجات المروحية', val: 3 }, { id: 'r', label: 'ارتفاع الدرجة', val: 180 }, { id: 'wl', label: 'خط المشي: بعده عن الركن الداخلي', val: 450 }, THK],
     hint: 'كوع ٩٠° في مربع W × W. الدرجات بتطلع من الركن الداخلي بزوايا متساوية. كل درجة صاج مفرود بالشكل في الجدول (نقط من الركن الداخلي).',
-    diag: '<path d="M40 40 L260 40 L260 170 L40 170 Z" fill="#eceff1" stroke="#263238" stroke-width="2.5"/><path d="M40 170 L260 100 M40 170 L260 40 M40 170 L160 40" stroke="#e8590c" stroke-width="2.5"/>' + T(150, 30, 'W') + T(30, 175, 'ركن', 'end'),
+    diag: '<path d="M90 30 L230 30 L230 170 L90 170 Z" fill="#eceff1" stroke="#263238" stroke-width="2.5"/><path d="M90 170 L230 100 M90 170 L230 30 M90 170 L160 30" stroke="#e8590c" stroke-width="2.5"/>' + T(160, 22, 'W') + T(80, 176, 'ركن', 'end') + T(180, 150, '1') + T(150, 100, '2') + T(205, 62, '3'),
     calc: function (p, out) {
       var W = V(p, 'W'), N = Math.round(V(p, 'N')), r = V(p, 'r'), wl = V(p, 'wl'), t = V(p, 'T');
       var q = S6.winder(W, N, r, wl); if (!q.ok || !(t >= 0)) { bad(out, 'راجع الأرقام: درجتين على الأقل.'); return; }
@@ -3020,7 +3030,7 @@ var CATALOG = [
   function simple(o) { U.defView(o); document.querySelector('#v-home .grid').appendChild(U.DEF[o.id].tile); }
   simple({ id: 'er', title: 'ردة لا مركزية (ضلع مستقيم)', icon: '<path d="M14 62 L66 62 L26 18 L14 18 Z" fill="url(#gH)"' + ST + '/>',
     fields: [{ id: 'D2', label: 'D2 القطر الكبير', val: 300 }, { id: 'D1', label: 'D1 القطر الصغير', val: 150 }, { id: 'H', label: 'H الارتفاع', val: 250 }, { id: 'S', label: 'الضلع المستقيم', opts: [['1', 'ضلع مستقيم واحد (الإزاحة = نص فرق القطرين)'], ['0', 'مخروط عادي (من غير إزاحة)']], val: '1', full: true }, { id: 'n', label: 'عدد التقسيمات', opts: [[12, 12], [16, 16], [24, 24], [32, 32]], val: 16 }, THK],
-    hint: 'ردة لا مركزية: الجنب الأول مستقيم ورأسي (خط واحد ارتفاعه H) والجنب التاني مايل. الفرد بالتثليث. لو عايز إزاحة تانية استخدم شاشة مخفض مائل.',
+    hint: 'ردة لا مركزية: الجنب الأول مستقيم ورأسي (خط واحد ارتفاعه H) والجنب التاني مايل. الفرد بالتثليث. لو عايز إزاحة تانية استخدم شاشة مسلوب لا مركزي.',
     diag: '<path d="M60 160 L240 160 L120 40 L60 40 Z" fill="#cfd8dc" stroke="#263238" stroke-width="2.5"/>' + T(150, 182, 'D2') + T(90, 30, 'D1') + T(40, 100, 'H', 'end'),
     calc: function (p, out) {
       var d2 = V(p, 'D2'), d1 = V(p, 'D1'), H = V(p, 'H'), n = parseInt(VS(p, 'n'), 10), t = V(p, 'T'), st = VS(p, 'S');
@@ -3080,23 +3090,23 @@ var CATALOG = [
 // ===== search box + Arabic shop-name aliases + tile retitle (runs after the index screen is built) =====
 (function () {
   var ALIAS = {
-    ecc: 'لا مركزي لامركزي لا مركزية مخروط مايل مائل ردة ردّة مسلوب مخفض مائل اكسنتريك eccentric',
-    er: 'لا مركزي لامركزي ردة ردّة مسلوب ضلع مستقيم مخفض اكسنتريك مخروط لا مركزي',
-    frustum: 'مسلوب مخروط ناقص مقطوع ردة ردّة مخفض تخفيض كونسنتريك قمع بوز متحد المحور concentric reducer',
+    ecc: 'مسلوب لا مركزي مسلوب لامركزي لا مركزي لامركزي لا مركزية مخروط مايل مائل ردة ردّة مسلوب مخفض مائل اكسنتريك eccentric',
+    er: 'مسلوب لا مركزي مسلوب لامركزي لا مركزي لامركزي ردة ردّة مسلوب ضلع مستقيم مخفض اكسنتريك مخروط لا مركزي',
+    frustum: 'مسلوب مركزي مسلوب مخروط ناقص مقطوع ردة ردّة مخفض تخفيض كونسنتريك قمع بوز متحد المحور concentric reducer',
     cone: 'قمع بوز طاقية غطاء مخروط كامل قبعة كابوت',
     cs: 'قمع مخروط كامل مقطوع رقبة بوز مسلوب قطاع',
     cc: 'مخروط مقطوع بزاوية مسلوب مائل هرم مقطوع',
-    ov: 'مخروط مائل لا مركزي بيضاوي اوفال',
+    ov: 'مسلوب لا مركزي مخروط مائل لا مركزي بيضاوي اوفال',
     sl: 'جردل سطل دلو بوكس قمع مسلوب',
-    elbow: 'كوع ركبة دوران ميتر لوبستر قطع زاوية',
+    elbow: 'كوع ركبة دوران ميتر لوبستر قطع زاوية تورس',
     ge: 'كوع مخفض مقسوم ركبة',
     tee: 'تي تيه تيهة فرع تفريعة ماسورة',
     ta: 'تي لاتيرال بزاوية فرع مائل تيه',
-    yy: 'واي Y بنطلون بريتشز فرعين شعبتين',
+    yy: 'واي Y بنطلون بريتشز فرعين شعبتين صليب',
     off: 'عدلة اوفست ازاحة كوعين دوغري',
     pyr: 'هرم هرمي مقطوع مربع مسلوب',
     cut: 'قطع مائل قطع زاوية ماسورة',
-    cy: 'اسطوانة ماسورة جلبة كم مفرود',
+    cy: 'اسطوانة ماسورة جلبة كم مفرود كولر طاقة',
     s2r: 'مربع لدائرة تحويلة مربع دايرة بوز مدور',
     ro: 'مستطيل لدائرة بوز تحويلة دائرة بيضاوي مستطيل مايل',
     rt: 'مستطيل لمستطيل قادوس تحويلة مسلوب بوز مخفض',
@@ -3134,11 +3144,11 @@ var CATALOG = [
     ix: 'فهرس كل الاشكال'
   };
   function norm(s) { return String(s).replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').toLowerCase(); }
-  function match(hay, q) { var h = norm(hay), w = norm(q).split(/\s+/).filter(Boolean); return w.every(function (x) { return h.indexOf(x) >= 0; }); }
+  function match(hay, q) { var h = norm(hay), nq = norm(q), w = nq.split(/\s+/).filter(Boolean); if (nq.indexOf('لا مركزي') < 0 && nq.indexOf('لامركزي') < 0) h = h.replace(/لا ?مركزي/g, ' '); return w.every(function (x) { return h.indexOf(x) >= 0; }); }
   // 1. old "coming soon" placeholders are built now: remove
   Array.prototype.slice.call(document.querySelectorAll('#v-home .tile.soon')).forEach(function (e) { e.remove(); });
   // 2. retitle the v5 tiles to the names the shop uses
-  var NEW = { ecc: ['مخروط لا مركزي / مخفض مائل', 'ردة لا مركزية بإزاحة'], frustum: ['مخفض / مخروط مقطوع (مسلوب)', 'متحد المحور: فرد + أوتار + وزن'], cone: ['مخروط كامل / قمع', 'غطاء / طاقية'] };
+  var NEW = { ecc: ['مسلوب لا مركزي', 'مخروط مائل / مخفض مائل / ردة لا مركزية'], frustum: ['مسلوب مركزي', 'مخفض / مخروط مقطوع: فرد + أوتار + وزن'], ov: ['مسلوب لا مركزي: قاعدة بيضاوية', 'مخروط مائل / قاعدة بيضاوية'], er: ['مسلوب لا مركزي بضلع مستقيم', 'ردة لا مركزية'], cone: ['مخروط كامل / قمع', 'غطاء / طاقية'] };
   Object.keys(NEW).forEach(function (k) { var t = document.querySelector('#v-home .tile[data-go="' + k + '"]'); if (t) { t.querySelector('b').textContent = NEW[k][0]; var sm = t.querySelector('small'); if (sm) sm.textContent = NEW[k][1]; } titles[k] = NEW[k][0]; });
   // 3. search box on the home screen
   var home = document.getElementById('v-home'), grid = home.querySelector('.grid');
@@ -3171,6 +3181,28 @@ var CATALOG = [
       });
     };
   }
+})();
+// ===== fix: the eccentric screen diagram must SHOW the offset (v5 drew a symmetric trapezoid) =====
+drawEccDiag = function () {
+  var o = '#e8590c', g = '#2b8a3e';
+  document.getElementById('eccDiag').innerHTML =
+    '<path d="M150 52 L210 52 L250 150 L50 150 Z" fill="#cfd8dc" stroke="#263238" stroke-width="2.5" stroke-linejoin="round"/>' +
+    '<line x1="150" y1="30" x2="150" y2="158" stroke="#546e7a" stroke-width="1.5" stroke-dasharray="6 4"/>' +
+    '<line x1="180" y1="30" x2="180" y2="158" stroke="#546e7a" stroke-width="1.5" stroke-dasharray="6 4"/>' +
+    '<text x="108" y="22" text-anchor="middle" font-size="12" font-weight="700" fill="#546e7a">سنتر القاعدة</text><text x="218" y="22" text-anchor="middle" font-size="12" font-weight="700" fill="#546e7a">سنتر القمة</text>' +
+    '<line x1="150" y1="36" x2="180" y2="36" stroke="' + g + '" stroke-width="3"/><text x="165" y="48" text-anchor="middle" font-size="15" font-weight="700" fill="' + g + '">X</text>' +
+    '<line x1="150" y1="64" x2="210" y2="64" stroke="' + o + '" stroke-width="2"/><text x="190" y="80" text-anchor="middle" font-size="15" font-weight="700" fill="' + o + '">D1</text>' +
+    '<line x1="50" y1="165" x2="250" y2="165" stroke="' + o + '" stroke-width="2"/><text x="150" y="184" text-anchor="middle" font-size="15" font-weight="700" fill="' + o + '">D2</text>' +
+    '<line x1="270" y1="52" x2="270" y2="150" stroke="' + o + '" stroke-width="2"/><text x="285" y="104" text-anchor="middle" font-size="15" font-weight="700" fill="' + o + '">H</text>' +
+    '';
+};
+// ===== note on the v5 segmented-elbow screen: its shop name is "تورس" =====
+(function () {
+  var sec = document.getElementById('v-elbow'); if (!sec) return;
+  var card = sec.querySelector('.card'); if (!card) return;
+  var p = document.createElement('p'); p.className = 'note';
+  p.textContent = 'الكوع المقسوم بالقطع الصغيرة اسمه في الورشة تورس / لوبستر باك: كل قطعة بتتفرد لوحدها من جدول الارتفاعات.';
+  card.appendChild(p);
 })();
 
 if ('serviceWorker' in navigator) {
