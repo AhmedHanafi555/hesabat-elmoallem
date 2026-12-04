@@ -97,6 +97,7 @@ ol{padding-inline-start:22px;margin:6px 0}
     <button class="tile" data-go="tee"><svg viewBox="0 0 80 80"><rect x="8" y="38" width="64" height="22" rx="4" fill="url(#gV)" stroke="var(--o)" stroke-width="1.6" stroke-linejoin="round"/><rect x="30" y="10" width="20" height="32" fill="url(#gH)" stroke="var(--o)" stroke-width="1.6" stroke-linejoin="round"/><ellipse cx="40" cy="10" rx="10" ry="4" fill="url(#gT)" stroke="var(--o)" stroke-width="1.6" stroke-linejoin="round"/></svg><b>تي ٩٠°</b><small>فرع + فتحة</small></button>
     <button class="tile" data-go="pyr"><svg viewBox="0 0 80 80"><path d="M40 8 L8 62 L40 70 Z" fill="url(#gT)" stroke="var(--o)" stroke-width="1.6" stroke-linejoin="round"/><path d="M40 8 L72 62 L40 70 Z" fill="url(#gD)" stroke="var(--o)" stroke-width="1.6" stroke-linejoin="round"/></svg><b>هرم / هرم مقطوع</b><small>مربع القاعدة</small></button>
     <button class="tile" data-go="cut"><svg viewBox="0 0 80 80"><path d="M16 66 A22 6 0 0 0 60 66 L60 30 L16 20 Z" fill="url(#gH)" stroke="var(--o)" stroke-width="1.6" stroke-linejoin="round"/><ellipse cx="38" cy="25" rx="22" ry="6.5" transform="rotate(10 38 25)" fill="url(#gT)" stroke="var(--o)" stroke-width="1.6" stroke-linejoin="round"/></svg><b>قطع مائل لماسورة</b><small>زاوية واحدة</small></button>
+    <button class="tile" data-go="off"><svg viewBox="0 0 80 80"><path d="M6 24 L26 24 L40 38 L40 58 L74 58 L74 40 L58 40 L58 22 L46 22 L46 8 L30 8 L30 12 L6 12 Z" fill="none"/><path d="M4 18 L30 18 L44 32 L44 50 L76 50 L76 64 L36 64 L36 40 L24 30 L4 30 Z" fill="url(#gH)" stroke="var(--o)" stroke-width="1.6" stroke-linejoin="round"/><ellipse cx="76" cy="57" rx="3" ry="7" fill="url(#gT)" stroke="var(--o)" stroke-width="1.6" stroke-linejoin="round"/></svg><b>عدلة بكوعين (أوفست)</b><small>ماسورة مزاحة بكوعين وقطعة بينهم</small></button>
     <button class="tile" data-go="tools"><svg viewBox="0 0 80 80"><path d="M12 28 L28 16 L68 16 L52 28 Z" fill="url(#gT)" stroke="var(--o)" stroke-width="1.6" stroke-linejoin="round"/><rect x="12" y="28" width="40" height="34" fill="url(#gH)" stroke="var(--o)" stroke-width="1.6" stroke-linejoin="round"/><path d="M52 28 L68 16 L68 50 L52 62 Z" fill="url(#gD)" stroke="var(--o)" stroke-width="1.6" stroke-linejoin="round"/><text x="32" y="52" text-anchor="middle" font-size="16" font-weight="700" fill="var(--o)" stroke="none">kg</text></svg><b>أدوات المعلم</b><small>وزن الحديد والصاج</small></button>
     <div class="tile soon"><svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="22" fill="url(#gH)" stroke="var(--o)" stroke-width="1.6" stroke-linejoin="round"/><circle cx="40" cy="40" r="8" fill="url(#gT)" stroke="var(--o)" stroke-width="1.6" stroke-linejoin="round"/></svg><b>بنطلون (بريتشز)</b></div>
     <div class="tile soon"><svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="22" fill="url(#gH)" stroke="var(--o)" stroke-width="1.6" stroke-linejoin="round"/><circle cx="40" cy="40" r="8" fill="url(#gT)" stroke="var(--o)" stroke-width="1.6" stroke-linejoin="round"/></svg><b>تي بزاوية</b></div>
@@ -195,6 +196,27 @@ ol{padding-inline-start:22px;margin:6px 0}
     <div class="res" style="margin-top:10px"><div class="hl"><span>وزن القطعة</span><b id="xOut">-</b><u>كجم</u></div><div><span>وزن المتر</span><b id="xM">-</b><u>كجم/م</u></div><div><span>الإجمالي</span><b id="xTot">-</b><u>كجم</u></div><div><span>مساحة القطاع</span><b id="xA2">-</b><u>مم²</u></div></div>
     <p class="note">المقاس الجاهز بالسم (٣×٣ = ٣٠×٣٠ مم). أوزان المصانع ممكن تفرق شوية حسب التدوير والسمك الفعلي.</p>
   </div>
+</section>
+
+<section id="v-off" class="hide">
+  <div class="card">
+    <svg class="sv" viewBox="0 0 300 190" id="offDiag"></svg>
+    <div class="fields" style="margin-top:10px">
+      <div><label for="oD">D قطر الماسورة (مم)</label><input id="oD" inputmode="decimal" value="100"></div>
+      <div><label for="oA">α زاوية العدلة (درجة)</label><input id="oA" inputmode="decimal" value="45"></div>
+      <div><label for="oR">R نصف قطر الكوع من السنتر (مم)</label><input id="oR" inputmode="decimal" value="150"></div>
+      <div><label for="oE">E الإزاحة بين محور الماسورتين (مم)</label><input id="oE" inputmode="decimal" value="400"></div>
+      <div><label for="oN">عدد القطع في الكوع الواحد</label><select id="oN"><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select></div>
+    </div>
+    <details style="margin-top:10px"><summary class="note" style="cursor:pointer">خيارات إضافية (سمك الصاج، نوع القطر، عدد القسمات)</summary>
+    <div class="fields" style="margin-top:8px">
+      <div><label for="oT">سمك الصاج (مم)</label><input id="oT" inputmode="decimal" value="3"></div>
+      <div><label for="oM">القطر ده</label><select id="oM"><option value="out">خارجي</option><option value="mid" selected>متوسط</option><option value="in">داخلي</option></select></div>
+      <div class="full"><label for="on">عدد القسمات (n)</label><select id="on"><option>8</option><option selected>12</option><option>16</option><option>24</option></select></div>
+    </div></details>
+    <button class="btn" id="offGo">احسب ✓</button>
+  </div>
+  <div id="offOut"></div>
 </section>
 
 <section id="v-ecc" class="hide">
@@ -377,6 +399,54 @@ function elbow(D, alphaDeg, R, N, n) {
   res.area = Math.PI * D * res.pathLen;
   return res;
 }
+// ==OFFSET-BEGIN==
+// عدلة بكوعين: كوعين متساويين عكس بعض، كل كوع N قطع ملحومة بزاوية، وبينهم ماسورة مستقيمة S
+function offsetPipe(D, alphaDeg, R, E, N, n) {
+  var a = alphaDeg * Math.PI / 180, r = D / 2, k = N - 1, phi = a / k, tn = Math.tan(phi / 2);
+  var res = { D: D, alphaDeg: alphaDeg, R: R, E: E, N: N, n: n, k: k, phiDeg: phi * 180 / Math.PI };
+  res.ok = R > r && N >= 2 && alphaDeg > 0 && alphaDeg <= 90 && E > 0;
+  res.bendRise = R * (1 - Math.cos(a));
+  res.minE = 2 * res.bendRise;
+  res.S = (E - 2 * res.bendRise) / Math.sin(a);
+  res.okS = res.S >= -1e-9;
+  res.center = 2 * R * tn;
+  res.bendPath = k * res.center;
+  res.total = 2 * res.bendPath + res.S;
+  res.heel = 2 * (R + r) * tn; res.throat = 2 * (R - r) * tn;
+  res.endHeel = res.heel / 2; res.endThroat = res.throat / 2;
+  res.ord = [];
+  for (var i = 0; i <= n; i++) { var t = 2 * Math.PI * i / n; res.ord.push({ x: Math.PI * D * i / n, h: 2 * tn * (R + r * Math.cos(t)) }); }
+  res.fullPieces = 2 * (N - 2); res.halfPieces = 4; res.width = Math.PI * D;
+  res.area = Math.PI * D * res.total;
+  res.segs = [];
+  var j, L = res.center;
+  for (j = 0; j < N; j++) res.segs.push({ len: (j === 0 || j === N - 1) ? L / 2 : L, turn: j < N - 1 ? phi : 0, kind: 'b' });
+  res.segs.push({ len: Math.max(res.S, 0), turn: 0, kind: 's' });
+  for (j = 0; j < N; j++) res.segs.push({ len: (j === 0 || j === N - 1) ? L / 2 : L, turn: j < N - 1 ? -phi : 0, kind: 'b' });
+  return res;
+}
+function elbowSegs(alphaDeg, R, N) {
+  var k = N - 1, phi = alphaDeg * Math.PI / 180 / k, L = 2 * R * Math.tan(phi / 2), s = [];
+  for (var j = 0; j < N; j++) s.push({ len: (j === 0 || j === N - 1) ? L / 2 : L, turn: j < N - 1 ? phi : 0, kind: 'b' });
+  return s;
+}
+function pipePath(segs) {
+  var p = [0, 0], h = 0, P = [[0, 0]], dirs = [];
+  segs.forEach(function (s) { var d = [Math.cos(h), Math.sin(h)]; dirs.push(d); p = [p[0] + d[0] * s.len, p[1] + d[1] * s.len]; P.push(p); h += s.turn; });
+  return { P: P, dirs: dirs, endHeading: h };
+}
+function pipeEdges(segs, D) { // polygons of the pieces (2D, y up) with mitre cuts
+  var q = pipePath(segs), r = D / 2, n = segs.length, Lp = [], Rp = [], i, polys = [];
+  for (i = 0; i <= n; i++) {
+    var dp = q.dirs[Math.max(i - 1, 0)], dn = q.dirs[Math.min(i, n - 1)];
+    var b = [dp[0] + dn[0], dp[1] + dn[1]], bl = Math.hypot(b[0], b[1]); b = [b[0] / bl, b[1] / bl];
+    var cs = b[0] * dn[0] + b[1] * dn[1], w = r / cs, pr = [-b[1], b[0]], c = q.P[i];
+    Lp.push([c[0] + pr[0] * w, c[1] + pr[1] * w]); Rp.push([c[0] - pr[0] * w, c[1] - pr[1] * w]);
+  }
+  for (i = 0; i < n; i++) polys.push([Lp[i], Lp[i + 1], Rp[i + 1], Rp[i]]);
+  return { polys: polys, path: q };
+}
+// ==OFFSET-END==
 function metalKgPerMm3(rho) { return rho * 1e-9; } // rho kg/m3 -> kg/mm3
 function boxArea(a, b, t, ro) { // outer a x b, wall t, outer corner radius ro (inner = ro - t, min 0)
   var ri = Math.max(ro - t, 0), A = a * b - (a - 2 * t) * (b - 2 * t);
@@ -524,7 +594,7 @@ function cell(label, val, unit, hl) { return '<div' + (hl ? ' class="hl"' : '') 
 function toMean(d, t, mode) { return mode === 'out' ? d - t : mode === 'in' ? d + t : d; }
 
 // ===== views =====
-var views = ['home', 'look', 'frustum', 'elbow', 'tools', 'ecc', 's2r', 'tee', 'pyr', 'cut'], titles = { look: 'المظهر والألوان', home: 'حاسبة المعلم 🛠️', frustum: 'مخفض / مخروط مقطوع', cone: 'مخروط كامل', elbow: 'كوع مقسوم', tools: 'أدوات المعلم', ecc: 'مخفض مائل', s2r: 'مربع لدائرة', tee: 'تي ٩٠°', pyr: 'هرم / هرم مقطوع', cut: 'قطع مائل لماسورة' };
+var views = ['home', 'look', 'frustum', 'elbow', 'off', 'tools', 'ecc', 's2r', 'tee', 'pyr', 'cut'], titles = { look: 'المظهر والألوان', home: 'حاسبة المعلم 🛠️', frustum: 'مخفض / مخروط مقطوع', cone: 'مخروط كامل', elbow: 'كوع مقسوم', off: 'عدلة بكوعين (أوفست)', tools: 'أدوات المعلم', ecc: 'مخفض مائل', s2r: 'مربع لدائرة', tee: 'تي ٩٠°', pyr: 'هرم / هرم مقطوع', cut: 'قطع مائل لماسورة' };
 var coneMode = false;
 function show(v) {
   var view = v === 'cone' ? 'frustum' : v;
@@ -539,6 +609,7 @@ function show(v) {
     $('frOut').innerHTML = ''; drawFrDiag();
   }
   if (view === 'elbow') { $('elOut').innerHTML = ''; drawElDiag(); }
+  if (view === 'off') { $('offOut').innerHTML = ''; drawOffDiag(); }
   if (view === 'ecc') { $('eccOut').innerHTML = ''; drawEccDiag(); }
   if (view === 's2r') { $('s2rOut').innerHTML = ''; drawS2rDiag(); }
   if (view === 'tee') { $('teeOut').innerHTML = ''; drawTeeDiag(); }
@@ -711,7 +782,9 @@ function calcElbow() {
     cell('القطعة الكاملة: الظهر (الأطول)', f1(e.heel), 'مم', true) + cell('القطعة الكاملة: الجوه (الأقصر)', f1(e.throat), 'مم', true) +
     cell('نص قطعة (طرف): الظهر', f1(e.endHeel), 'مم') + cell('نص قطعة (طرف): الجوه', f1(e.endThroat), 'مم') +
     cell('عرض الفرد (المحيط)', f1(e.width), 'مم') + cell('الوزن الكلي', f2(w), 'كجم') +
+    cell('امتداد الكوع بالطول X = R·sin α', f1(R * Math.sin(A * Math.PI / 180)), 'مم') + cell('امتداد الكوع بالعرض Y = R·(1-cos α)', f1(R * (1 - Math.cos(A * Math.PI / 180))), 'مم') + cell('طول المسار من السنتر', f1(e.pathLen), 'مم') +
     '</div><p class="note">المطلوب: ' + (pieces > 0 ? pieces + ' قطعة كاملة + ' : '') + '2 نص قطعة (الطرفين).' + (N === 2 ? ' (N=2 وصلة واحدة بس، الكوع هيطلع حاد.)' : '') + '</p></div>';
+  h += '<div class="card"><h2>الشكل بعد التركيب</h2>' + pipeSvg(elbowSegs(A, R, N), D, 'elAsm') + '<p class="note">الأرقام ترتيب القطع بالرسم بنفس النسبة. الطرفين نص قطعة.</p><button class="btn line" id="elPrintA">طباعة</button></div>';
   // patterns: full piece centered, end piece baseline flat
   var W = e.width, hmax = e.heel, steps = 96, fs = Math.max(W, hmax) / 30, pad = fs * 2;
   function curve(scale) { var a = []; for (var i = 0; i <= steps; i++) { var t2 = 2 * Math.PI * i / steps; a.push([W * i / steps, 2 * Math.tan(e.phiDeg * Math.PI / 360) * (R + D / 2 * Math.cos(t2)) * scale]); } return a; }
@@ -736,6 +809,7 @@ function calcElbow() {
   h += '</table><p class="note">الارتفاع الكلي لكل علامة على الصاج، مقاس على الخط الرأسي. القطعة الكاملة بتتقسم نص فوق ونص تحت خط الوسط.</p></div>';
   h += '<div class="card"><button class="btn alt" id="elShare">إرسال واتساب</button></div>';
   out.innerHTML = h;
+  $('elPrintA').onclick = function () { printSvg('elAsm'); };
   $('elPrint1').onclick = function () { printSvg('elFull'); };
   $('elPrint2').onclick = function () { printSvg('elEnd'); };
   $('elShare').onclick = function () {
@@ -921,6 +995,67 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('controllerchange', function () { if (hadCtl && !reloaded) { reloaded = true; location.reload(); } });
   window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').then(function (r) { r.update(); }).catch(function () {}); });
 }
+
+// ===== عدلة بكوعين (أوفست) + رسم تركيب الكوع =====
+function pipeSvg(segs, D, id) {
+  var ed = pipeEdges(segs, D), polys = ed.polys, x0 = 1e18, x1 = -1e18, y0 = 1e18, y1 = -1e18, body = '';
+  polys.forEach(function (pl) { pl.forEach(function (p) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, -p[1]); y1 = Math.max(y1, -p[1]); }); });
+  var w = x1 - x0, h = y1 - y0, fs = Math.max(w, h) / 26, pad = fs * 2.2, num_ = 0;
+  polys.forEach(function (pl, i) {
+    var pts = pl.map(function (p) { return p[0].toFixed(2) + ' ' + (-p[1]).toFixed(2); }).join(' L');
+    var isS = segs[i].kind === 's';
+    body += '<path d="M' + pts + ' Z" fill="' + (isS ? '#b0bec5' : (i % 2 ? '#cfd8dc' : '#e3eaed')) + '" stroke="#263238" stroke-width="1.6" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>';
+    var cx = (pl[0][0] + pl[1][0] + pl[2][0] + pl[3][0]) / 4, cy = -(pl[0][1] + pl[1][1] + pl[2][1] + pl[3][1]) / 4;
+    if (segs[i].len > fs * 1.2) body += '<text x="' + cx.toFixed(2) + '" y="' + (cy + fs * .35).toFixed(2) + '" font-size="' + fs.toFixed(2) + '" text-anchor="middle" fill="#e8590c" font-weight="700">' + (isS ? 'م' : (++num_)) + '</text>';
+    else ++num_;
+  });
+  return svgWrap(x0 - pad, y0 - pad, w + pad * 2, h + pad * 2, body, id);
+}
+function drawOffDiag() {
+  var o = offsetPipe(100, 45, 150, 400, 3, 12);
+  $('offDiag').outerHTML = pipeSvg(o.segs, 100, 'offDiag').replace('class="sv"', 'class="sv" ');
+}
+function fullStrip(W, ords, id) {
+  var hmax = Math.max.apply(null, ords.map(function (o) { return o.h; })) / 2, fs = Math.max(W, hmax * 2) / 30, pad = fs * 2, body = '', i;
+  var top = ords.map(function (o) { return o.x.toFixed(2) + ' ' + (-o.h / 2).toFixed(2); }), bot = ords.map(function (o) { return o.x.toFixed(2) + ' ' + (o.h / 2).toFixed(2); }).reverse();
+  body += '<path d="M' + top.join(' L') + ' L' + bot.join(' L') + ' Z" fill="#eef2f4" stroke="#263238" stroke-width="1.6" vector-effect="non-scaling-stroke"/>';
+  for (i = 0; i < ords.length; i++) {
+    body += '<line x1="' + ords[i].x.toFixed(2) + '" y1="' + (-ords[i].h / 2).toFixed(2) + '" x2="' + ords[i].x.toFixed(2) + '" y2="' + (ords[i].h / 2).toFixed(2) + '" stroke="#e8590c" stroke-width="1" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/>';
+    body += '<text x="' + ords[i].x.toFixed(2) + '" y="' + (-ords[i].h / 2 - fs * .6).toFixed(2) + '" font-size="' + fs.toFixed(2) + '" text-anchor="middle" fill="#e8590c" font-weight="700">' + i + '</text>';
+  }
+  return svgWrap(-pad, -hmax - pad * 1.8, W + pad * 2, hmax * 2 + pad * 3, body, id);
+}
+function calcOff() {
+  var t = num('oT'), mode = $('oM').value, N = parseInt($('oN').value, 10), n = parseInt($('on').value, 10);
+  var D0 = num('oD'), A = num('oA'), R = num('oR'), E = num('oE'), out = $('offOut');
+  if (!(D0 > 0) || !(A > 0 && A <= 90) || !(R > 0) || !(E > 0) || !(t >= 0)) { errBox(out, 'راجع الأرقام: الزاوية بين 1 و 90 والباقي أكبر من صفر.'); return; }
+  var D = toMean(D0, t, mode);
+  if (D <= 0) { errBox(out, 'السمك كبير على القطر.'); return; }
+  if (R <= D / 2) { errBox(out, 'R لازم يكون أكبر من نص القطر (' + f1(D / 2) + ' مم).'); return; }
+  var o = offsetPipe(D, A, R, E, N, n);
+  if (!o.okS) { errBox(out, 'الإزاحة E صغيرة على الكوعين دول. أقل إزاحة ممكنة بالزاوية و R دول = ' + f1(o.minE) + ' مم (من غير ماسورة بينهم). كبّر E أو صغّر R أو الزاوية.'); return; }
+  var w = steelWeightKg(o.area, t), h = '', S = Math.max(o.S, 0);
+  h += '<div class="card"><h2>النتيجة</h2><div class="res">' +
+    cell('الماسورة المستقيمة بين الكوعين', f1(S), 'مم', true) + cell('زاوية كل وصلة', f1(o.phiDeg), '°', true) +
+    cell('طول المسار الكلي (من السنتر)', f1(o.total), 'مم') + cell('عدد الوصلات في الكوع', o.k, '') +
+    cell('القطعة الكاملة: الظهر', f1(o.heel), 'مم') + cell('القطعة الكاملة: الجوه', f1(o.throat), 'مم') +
+    cell('نص قطعة: الظهر', f1(o.endHeel), 'مم') + cell('نص قطعة: الجوه', f1(o.endThroat), 'مم') +
+    cell('عرض الفرد (المحيط)', f1(o.width), 'مم') + cell('الوزن الكلي', f2(w), 'كجم') + '</div>' +
+    '<p class="note">المطلوب: ' + (o.fullPieces > 0 ? o.fullPieces + ' قطعة كاملة + ' : '') + '4 أنصاف قطع (طرفين الكوعين)' + (S > 0.05 ? ' + ماسورة مستقيمة ' + f1(S) + ' × ' + f1(o.width) + ' مم' : '') + '. إزاحة كل كوع: ' + f1(o.bendRise) + ' مم.</p></div>';
+  h += '<div class="card"><h2>الشكل بعد التركيب</h2>' + pipeSvg(o.segs, D, 'offAsm') + '<p class="note">الأرقام ترتيب القطع، م = الماسورة المستقيمة. الرسم بنفس النسبة.</p><button class="btn line" id="offPrintA">طباعة</button></div>';
+  h += '<div class="card"><h2>القطعة الكاملة (مقاس حقيقي)</h2>' + (o.fullPieces > 0 ? fullStrip(o.width, o.ord, 'offFull') + '<p class="note">الصفر = الظهر (الأطول). الصفر والأخير = خط اللحام. أبعاد الصاج: ' + f1(o.width) + ' × ' + f1(o.heel) + ' مم.</p><button class="btn line" id="offPrint1">طباعة 1:1</button>' : '<p class="note">مفيش قطع كاملة مع N=2، كل كوع من نصفين بس.</p>') + '</div>';
+  h += '<div class="card"><h2>نص القطعة (الطرف)</h2>' + stripSvg(o.width, o.ord.map(function (q) { return { x: q.x, h: q.h / 2 }; }), n, 'offEnd') + '<p class="note">الجنب المستقيم ناحية الماسورة المستقيمة أو الفلانشة. تتعمل ٤ مرات.</p><button class="btn line" id="offPrint2">طباعة 1:1</button></div>';
+  h += '<div class="card"><h2>جدول الارتفاعات</h2><table><tr><th>#</th><th>المسافة من الصفر</th><th>قطعة كاملة</th><th>نص قطعة</th></tr>';
+  for (var i = 0; i <= n; i++) h += '<tr><td>' + i + '</td><td>' + f1(o.ord[i].x) + '</td><td><b>' + f1(o.ord[i].h) + '</b></td><td>' + f1(o.ord[i].h / 2) + '</td></tr>';
+  h += '</table></div><div class="card"><button class="btn alt" id="offShare">إرسال واتساب</button></div>';
+  out.innerHTML = h;
+  $('offPrintA').onclick = function () { printSvg('offAsm'); };
+  if ($('offPrint1')) $('offPrint1').onclick = function () { printSvg('offFull'); };
+  $('offPrint2').onclick = function () { printSvg('offEnd'); };
+  shareBtn('offShare', 'عدلة بكوعين\nD=' + f1(D) + ' زاوية=' + f1(A) + '° R=' + f1(R) + ' الإزاحة E=' + f1(E) + ' عدد القطع=' + N + '\nماسورة مستقيمة: ' + f1(S) + '\nزاوية الوصلة: ' + f1(o.phiDeg) + '°\nقطعة كاملة: ظهر ' + f1(o.heel) + ' / جوه ' + f1(o.throat) + '\nنص قطعة: ظهر ' + f1(o.endHeel) + ' / جوه ' + f1(o.endThroat) + '\nعرض الفرد: ' + f1(o.width) + '\nالوزن: ' + f2(w) + ' كجم');
+  out.scrollIntoView({ behavior: 'smooth' });
+}
+$('offGo').onclick = calcOff;
 
 // ===== المظهر: ثيمات + ثيم خاص + صورة + حجم الأيقونات (كله محفوظ على الجهاز بس) =====
 (function () {
