@@ -990,6 +990,539 @@ $('bxP').onchange = function () { var v = this.value; if (v) { var p = v.split('
 tools();
 drawFrDiag(); drawElDiag();
 // ===== PWA: install + auto-update =====
+// ===== shapes2: new pieces (mm, radians inside). Pure math, tested in node =====
+var S2 = (function () {
+  var PI = Math.PI;
+  function sub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
+  function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+  function cross(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
+  function nrm(a) { return Math.sqrt(dot(a, a)); }
+  function unit(a) { var n = nrm(a); return [a[0] / n, a[1] / n, a[2] / n]; }
+  function dist(a, b) { return nrm(sub(a, b)); }
+  function tri3(a, b, c) { return nrm(cross(sub(b, a), sub(c, a))) / 2; }
+
+  // ---------- cylinder ----------
+  function cylinder(D, L) {
+    return { D: D, L: L, width: PI * D, height: L, area: PI * D * L, diag: Math.hypot(PI * D, L) };
+  }
+
+  // ---------- tee at any angle (branch axis crosses main axis) ----------
+  // main pipe radius R along x. branch radius r, axis angle alpha (deg) to main axis, L = length of branch axis from crossing point to its end plane.
+  function branchS(R, r, a, t) { return (Math.sqrt(Math.max(R * R - r * r * Math.sin(t) * Math.sin(t), 0)) - r * Math.cos(t) * Math.cos(a)) / Math.sin(a); }
+  function teeAngle(Dm, Db, alphaDeg, L, n) {
+    var R = Dm / 2, r = Db / 2, a = alphaDeg * PI / 180, i;
+    var res = { Dm: Dm, Db: Db, alphaDeg: alphaDeg, L: L, n: n, width: PI * Db };
+    res.ord = []; res.hole = [];
+    var smax = 0, smin = 1e18;
+    for (i = 0; i <= n; i++) {
+      var t = 2 * PI * i / n, s = branchS(R, r, a, t);
+      var y = r * Math.sin(t), z = Math.sqrt(Math.max(R * R - y * y, 0));
+      res.ord.push({ x: PI * Db * i / n, h: L - s, s: s });
+      res.hole.push({ x: s * Math.cos(a) - r * Math.cos(t) * Math.sin(a), u: R * Math.atan2(y, z) });
+      smax = Math.max(smax, s); smin = Math.min(smin, s);
+    }
+    res.sMax = smax; res.sMin = smin;
+    res.ok = r <= R + 1e-9 && alphaDeg >= 10 && alphaDeg <= 90 && L > smax;
+    res.hMax = L - smin; res.hMin = L - smax;
+    // branch lateral area to end plane: integral of h over circumference
+    var steps = 1440, A = 0;
+    for (i = 0; i < steps; i++) { var tt = 2 * PI * (i + .5) / steps; A += (L - branchS(R, r, a, tt)) * r * 2 * PI / steps; }
+    res.branchArea = A;
+    // hole area on the unrolled main pipe (Green)
+    var ha = 0;
+    function hp(tt) { var yy = r * Math.sin(tt), zz = Math.sqrt(Math.max(R * R - yy * yy, 0)), ss = branchS(R, r, a, tt); return [ss * Math.cos(a) - r * Math.cos(tt) * Math.sin(a), R * Math.atan2(yy, zz)]; }
+    var p0 = hp(0);
+    for (i = 1; i <= steps; i++) { var p1 = hp(2 * PI * i / steps); ha += (p0[0] * p1[1] - p1[0] * p0[1]) / 2; p0 = p1; }
+    res.holeArea = Math.abs(ha);
+    return res;
+  }
+  // two opposite branches (axes at +-beta to the main axis, same crossing point) on a continuing main pipe
+  function twinY(Dm, Db, betaDeg, L, n) {
+    var e = teeAngle(Dm, Db, betaDeg, L, n), R = Dm / 2, i, maxU = 0;
+    for (i = 0; i < e.hole.length; i++) maxU = Math.max(maxU, Math.abs(e.hole[i].u));
+    e.maxU = maxU; e.holesTouch = 2 * maxU >= Math.PI * R - 1e-6;
+    e.okY = e.ok && !e.holesTouch;
+    return e;
+  }
+  // breeches: main pipe ends in a plane x = -x0 ... branches (axes at +-beta through the origin) are cut by the plane x = x0 perpendicular to the main axis
+  function breeches(Dm, Db, betaDeg, L, n) {
+    var R = Dm / 2, r = Db / 2, b = betaDeg * PI / 180, i, x0 = r / Math.sin(b);
+    var res = { Dm: Dm, Db: Db, betaDeg: betaDeg, L: L, n: n, x0: x0, width: PI * Db, ord: [] };
+    var worst = 0, smin = 1e18, smax = 0;
+    for (i = 0; i <= n; i++) {
+      var t = 2 * PI * i / n, s = (x0 + r * Math.cos(t) * Math.sin(b)) / Math.cos(b);
+      res.ord.push({ x: PI * Db * i / n, h: L - s, s: s });
+      var y = s * Math.sin(b) + r * Math.cos(t) * Math.cos(b), z = r * Math.sin(t);
+      worst = Math.max(worst, Math.hypot(y, z)); smin = Math.min(smin, s); smax = Math.max(smax, s);
+    }
+    res.reach = worst; res.fit = worst <= R + 1e-9; res.hMax = L - smin; res.hMin = L - smax;
+    res.ok = b > 0 && betaDeg < 85 && L > smax;
+    var steps = 1440, A = 0;
+    for (i = 0; i < steps; i++) { var tt = 2 * PI * (i + .5) / steps; A += (L - (x0 + r * Math.cos(tt) * Math.sin(b)) / Math.cos(b)) * r * 2 * PI / steps; }
+    res.branchArea = A; res.ellMajor = 2 * r / Math.cos(b); res.ellMinor = 2 * r;
+    return res;
+  }
+
+  // ---------- generic unfold of a chain of planar faces ----------
+  // faces: arrays of 3D points; face k and k+1 share the edge (face k [ia, ib]) = (face k+1 [ja, jb]); chain[k] = {a: idx in face k, b: idx in face k, ja, jb: idx in face k+1}
+  function localCoords(F) {
+    var o = F[0], ex = unit(sub(F[1], F[0])), nz = unit(cross(ex, sub(F[2], F[0]))), ey = cross(nz, ex);
+    return F.map(function (p) { var d = sub(p, o); return [dot(d, ex), dot(d, ey)]; });
+  }
+  function unfoldChain(faces, links) {
+    var out = [localCoords(faces[0])], k;
+    for (k = 1; k < faces.length; k++) {
+      var prev = out[k - 1], L = links[k - 1], loc = localCoords(faces[k]);
+      var qa = prev[L.a], qb = prev[L.b];
+      var cen = function (P) { var x = 0, y = 0; P.forEach(function (p) { x += p[0]; y += p[1]; }); return [x / P.length, y / P.length]; };
+      var sd = function (c) { return (qb[0] - qa[0]) * (c[1] - qa[1]) - (qb[1] - qa[1]) * (c[0] - qa[0]); };
+      var sPrev = sd(cen(prev));
+      var tryPlace = function (flip) {
+        var P = loc.map(function (p) { return [flip ? -p[0] : p[0], p[1]]; });
+        var pa = P[L.ja], pb = P[L.jb];
+        var ang = Math.atan2(qb[1] - qa[1], qb[0] - qa[0]) - Math.atan2(pb[1] - pa[1], pb[0] - pa[0]);
+        var c = Math.cos(ang), s = Math.sin(ang);
+        return P.map(function (p) { var x = p[0] - pa[0], y = p[1] - pa[1]; return [qa[0] + c * x - s * y, qa[1] + s * x + c * y]; });
+      };
+      var cand = tryPlace(false);
+      if (sd(cen(cand)) * sPrev > 0) cand = tryPlace(true);
+      out.push(cand);
+    }
+    return out;
+  }
+
+  // ---------- rectangle to rectangle transition (can be offset) ----------
+  function rectTransition(A1, B1, A2, B2, H, dx, dy) {
+    var b = [[A1 / 2, B1 / 2, 0], [-A1 / 2, B1 / 2, 0], [-A1 / 2, -B1 / 2, 0], [A1 / 2, -B1 / 2, 0]];
+    var t = [[dx + A2 / 2, dy + B2 / 2, H], [dx - A2 / 2, dy + B2 / 2, H], [dx - A2 / 2, dy - B2 / 2, H], [dx + A2 / 2, dy - B2 / 2, H]];
+    var faces = [], links = [], k, res = { A1: A1, B1: B1, A2: A2, B2: B2, H: H, dx: dx, dy: dy, faces: [] };
+    for (k = 0; k < 4; k++) { var k1 = (k + 1) % 4; faces.push([b[k], b[k1], t[k1], t[k]]); }
+    for (k = 0; k < 3; k++) links.push({ a: 1, b: 2, ja: 0, jb: 3 });
+    // close with a 5th copy of face 0 so the seam is visible
+    faces.push(faces[0]); links.push({ a: 1, b: 2, ja: 0, jb: 3 });
+    var lay = unfoldChain(faces, links), area = 0, planarErr = 0;
+    for (k = 0; k < 4; k++) {
+      var F = faces[k], bw = dist(F[0], F[1]), tw = dist(F[3], F[2]), s1 = dist(F[1], F[2]), s2 = dist(F[0], F[3]), dg1 = dist(F[0], F[2]), dg2 = dist(F[1], F[3]);
+      var nn = unit(cross(sub(F[1], F[0]), sub(F[3], F[0])));
+      planarErr = Math.max(planarErr, Math.abs(dot(nn, sub(F[2], F[0]))));
+      var fa = tri3(F[0], F[1], F[2]) + tri3(F[0], F[2], F[3]);
+      // true perpendicular height between the two parallel edges
+      var ex = unit(sub(F[1], F[0])), v = sub(F[3], F[0]), vp = sub(v, [ex[0] * dot(v, ex), ex[1] * dot(v, ex), ex[2] * dot(v, ex)]);
+      var par = nrm(cross(sub(F[1], F[0]), sub(F[2], F[3]))) / (bw * tw);
+      res.faces.push({ bw: bw, tw: tw, s1: s1, s2: s2, d1: dg1, d2: dg2, ph: nrm(vp), area: fa, parallel: par < 1e-9 });
+      area += fa;
+    }
+    res.area = area; res.planarErr = planarErr; res.layout = lay; res.v3 = faces;
+    return res;
+  }
+
+  // ---------- cone-like piece by triangulation between two 3D rings (bottom B[i], top T[i]) ----------
+  function placeThird(p1, p2, d1, d2, ref) {
+    var L = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
+    var ux = (p2[0] - p1[0]) / L, uy = (p2[1] - p1[1]) / L;
+    var a = (d1 * d1 - d2 * d2 + L * L) / (2 * L), h = Math.sqrt(Math.max(d1 * d1 - a * a, 0));
+    var bx = p1[0] + a * ux, by = p1[1] + a * uy;
+    var c1 = [bx - h * uy, by + h * ux], c2 = [bx + h * uy, by - h * ux];
+    function side(p) { return (p2[0] - p1[0]) * (p[1] - p1[1]) - (p2[1] - p1[1]) * (p[0] - p1[0]); }
+    if (ref) return side(ref) > 0 ? (side(c1) < 0 ? c1 : c2) : (side(c1) > 0 ? c1 : c2);
+    return side(c1) >= 0 ? c1 : c2;
+  }
+  function ringUnfold(B, T) {
+    var n = B.length, i, j, gen = [], dia = [], bch = [], tch = [];
+    for (i = 0; i < n; i++) { j = (i + 1) % n; gen.push(dist(B[i], T[i])); dia.push(dist(B[j], T[i])); bch.push(dist(B[i], B[j])); tch.push(dist(T[i], T[j])); }
+    var FB = [[0, 0]], FT = [[0, gen[0]]];
+    for (i = 0; i < n; i++) {
+      FB.push(placeThird(FB[i], FT[i], bch[i], dia[i], i > 0 ? FT[i - 1] : null));
+      FT.push(placeThird(FT[i], FB[i + 1], tch[i], gen[(i + 1) % n], FB[i]));
+    }
+    var area = 0;
+    for (i = 0; i < n; i++) { j = (i + 1) % n; area += tri3(B[i], B[j], T[i]) + tri3(B[j], T[j], T[i]); }
+    return { B: B, T: T, gen: gen, dia: dia, bch: bch, tch: tch, FB: FB, FT: FT, area: area, genMin: Math.min.apply(null, gen), genMax: Math.max.apply(null, gen), n: n };
+  }
+  // round to round, top circle in a plane tilted gamma (deg) about the y axis, centre (X,0,H)
+  function tiltCone(Dbot, Dtop, H, X, gammaDeg, n) {
+    var r2 = Dbot / 2, r1 = Dtop / 2, g = gammaDeg * PI / 180, i, B = [], T = [];
+    var e1 = [Math.cos(g), 0, Math.sin(g)], e2 = [0, 1, 0];
+    for (i = 0; i < n; i++) {
+      var a = 2 * PI * i / n;
+      B.push([r2 * Math.cos(a), r2 * Math.sin(a), 0]);
+      T.push([X + r1 * Math.cos(a) * e1[0], r1 * Math.sin(a), H + r1 * Math.cos(a) * e1[2]]);
+    }
+    var res = ringUnfold(B, T);
+    res.Dbot = Dbot; res.Dtop = Dtop; res.H = H; res.X = X; res.gammaDeg = gammaDeg;
+    // lowest clearance: top ring must stay above the base plane
+    var zmin = 1e18; T.forEach(function (p) { zmin = Math.min(zmin, p[2]); });
+    res.zmin = zmin; res.ok = zmin > 1e-6;
+    return res;
+  }
+
+  // ---------- dished heads ----------
+  function sphericalDish(D, h, flange) {
+    var a = D / 2, Rs = (a * a + h * h) / (2 * h), f = flange || 0;
+    var cap = 2 * PI * Rs * h, area = cap + PI * D * f;
+    return { D: D, h: h, Rs: Rs, flange: f, areaCap: cap, area: area, blank: Math.sqrt(4 * area / PI), arcLen: 2 * Rs * Math.asin(a / Rs) };
+  }
+  function torisphericalHead(D, Rc, rk, flange) {
+    var a = D / 2, xk = a - rk, f = flange || 0;
+    var res = { D: D, Rc: Rc, rk: rk, flange: f, ok: Rc > rk && rk > 0 && xk >= 0 && (Rc - rk) > xk };
+    if (!res.ok) return res;
+    var phi = Math.asin(xk / (Rc - rk));
+    var cap = 2 * PI * Rc * Rc * (1 - Math.cos(phi));
+    var tor = 2 * PI * rk * (xk * (PI / 2 - phi) + rk * Math.cos(phi));
+    res.phiDeg = phi * 180 / PI; res.h = Rc - (Rc - rk) * Math.cos(phi);
+    res.areaCrown = cap; res.areaKnuckle = tor; res.area = cap + tor + PI * D * f;
+    res.blank = Math.sqrt(4 * res.area / PI); res.totalDepth = res.h + f;
+    return res;
+  }
+
+  // ---------- dome / sphere from gores ----------
+  function domeGores(D, nG, capDeg, m) {
+    var R = D / 2, ph = capDeg * PI / 180, i, rows = [];
+    for (i = 0; i <= m; i++) {
+      var p = ph * i / m;
+      rows.push({ s: R * p, w: 2 * PI * R * Math.sin(p) / nG, phiDeg: p * 180 / PI });
+    }
+    var steps = 4000, A = 0;
+    for (i = 0; i < steps; i++) { var pp = ph * (i + .5) / steps; A += (2 * PI * R * Math.sin(pp) / nG) * (R * ph / steps); }
+    return { D: D, nG: nG, capDeg: capDeg, m: m, rows: rows, length: R * ph, maxW: Math.max.apply(null, rows.map(function (r) { return r.w; })), goreArea: A, totalArea: A * nG, rim: R * Math.sin(ph) * 2 };
+  }
+
+  // ---------- flange / ring ----------
+  function flange(OD, ID, PCD, nH, dH) {
+    var res = { OD: OD, ID: ID, PCD: PCD, nH: nH, dH: dH, holes: [] }, i;
+    for (i = 0; i < nH; i++) { var a = 2 * PI * i / nH; res.holes.push({ x: PCD / 2 * Math.cos(a), y: PCD / 2 * Math.sin(a), deg: 360 * i / nH }); }
+    res.area = PI / 4 * (OD * OD - ID * ID - nH * dH * dH);
+    res.chord = PCD * Math.sin(PI / nH);
+    res.ok = ID < PCD - dH && PCD + dH < OD && nH >= 3 && (nH === 0 || res.chord > dH);
+    return res;
+  }
+
+  // ---------- auger flight (helical blade) ----------
+  function auger(Do, Di, pitch) {
+    var W = (Do - Di) / 2, Lo = Math.hypot(PI * Do, pitch), Li = Math.hypot(PI * Di, pitch);
+    var ro = Lo * W / (Lo - Li), ri = Li * W / (Lo - Li), th = Lo / ro;
+    var flat = th / 2 * (ro * ro - ri * ri);
+    // true helicoid area per turn: int 2pi*sqrt(r^2+(p/2pi)^2) dr
+    var k = pitch / (2 * PI), steps = 4000, hel = 0, i;
+    for (i = 0; i < steps; i++) { var r = Di / 2 + W * (i + .5) / steps; hel += 2 * PI * Math.sqrt(r * r + k * k) * W / steps; }
+    return { Do: Do, Di: Di, pitch: pitch, W: W, Lo: Lo, Li: Li, ro: ro, ri: ri, thetaDeg: th * 180 / PI, gapDeg: 360 - th * 180 / PI, flatArea: flat, helArea: hel };
+  }
+
+  return { cylinder: cylinder, teeAngle: teeAngle, twinY: twinY, breeches: breeches, branchS: branchS, unfoldChain: unfoldChain, rectTransition: rectTransition, tiltCone: tiltCone, ringUnfold: ringUnfold, sphericalDish: sphericalDish, torisphericalHead: torisphericalHead, domeGores: domeGores, flange: flange, auger: auger };
+})();
+if (typeof module !== 'undefined') module.exports = S2;
+
+// ===== batch 2 screens (cylinder, tee at angle, Y, rectangle transition, tilted round, dished head, dome, flange, auger) =====
+(function () {
+  var TILE = function (inner) { return '<svg viewBox="0 0 80 80">' + inner + '</svg>'; };
+  var ST = ' stroke="var(--o)" stroke-width="1.6" stroke-linejoin="round"';
+  var DEF = {};
+  function opt(list, sel) { return list.map(function (o) { return '<option value="' + o[0] + '"' + (String(o[0]) === String(sel) ? ' selected' : '') + '>' + o[1] + '</option>'; }).join(''); }
+  function fieldHTML(p, f) {
+    var id = p + '_' + f.id;
+    var inner = f.opts ? '<select id="' + id + '">' + opt(f.opts, f.val) + '</select>' : '<input id="' + id + '" inputmode="decimal" value="' + f.val + '">';
+    return '<div' + (f.full ? ' class="full"' : '') + '><label for="' + id + '">' + f.label + '</label>' + inner + '</div>';
+  }
+  var MODE = { id: 'M', label: 'الأقطار دي', opts: [['out', 'خارجية'], ['mid', 'متوسطة'], ['in', 'داخلية']], val: 'mid', full: true };
+  var THK = { id: 'T', label: 'سمك الصاج (مم)', val: 3 };
+  function V(p, id) { return num(p + '_' + id); }
+  function VS(p, id) { return $(p + '_' + id).value; }
+  function defView(d) {
+    DEF[d.id] = d;
+    var html = '<section id="v-' + d.id + '" class="hide"><div class="card"><svg class="sv" viewBox="0 0 300 190" id="' + d.id + 'Diag"></svg><div class="fields" style="margin-top:10px">' +
+      d.fields.map(function (f) { return fieldHTML(d.id, f); }).join('') + '</div>' + (d.hint ? '<p class="note">' + d.hint + '</p>' : '') + '<button class="btn" id="' + d.id + 'Go">احسب ✓</button></div><div id="' + d.id + 'Out"></div></section>';
+    document.querySelector('footer').insertAdjacentHTML('beforebegin', html);
+    views.push(d.id); titles[d.id] = d.title;
+    var tile = document.createElement('button'); tile.className = 'tile'; tile.setAttribute('data-go', d.id);
+    tile.innerHTML = TILE(d.icon) + '<b>' + d.title + '</b>';
+    tile.onclick = function () { show(d.id); };
+    DEF[d.id].tile = tile;
+    $(d.id + 'Go').onclick = function () { d.calc(d.id, $(d.id + 'Out')); };
+    $(d.id + 'Diag').innerHTML = d.diag;
+  }
+  var _show = show;
+  show = function (v) { _show(v); if (DEF[v]) { $(v + 'Out').innerHTML = ''; } };
+
+  // ---------- generic drawing ----------
+  // items: {t:'p',pts,closed,stroke,fill,dash,sw} {t:'c',cx,cy,r,stroke,fill,dash} {t:'l',x1,y1,x2,y2,stroke,dash} {t:'x',x,y,s,fill}
+  function drawItems(items, id, padK) {
+    var mnx = 1e18, mxx = -1e18, mny = 1e18, mxy = -1e18;
+    function add(x, y) { mnx = Math.min(mnx, x); mxx = Math.max(mxx, x); mny = Math.min(mny, y); mxy = Math.max(mxy, y); }
+    items.forEach(function (it) {
+      if (it.t === 'p') it.pts.forEach(function (p) { add(p[0], p[1]); });
+      else if (it.t === 'c') { add(it.cx - it.r, it.cy - it.r); add(it.cx + it.r, it.cy + it.r); }
+      else if (it.t === 'l') { add(it.x1, it.y1); add(it.x2, it.y2); }
+      else add(it.x, it.y);
+    });
+    var W = mxx - mnx, H = mxy - mny, fs = Math.max(W, H) / 38, pad = fs * (padK || 3), body = '';
+    items.forEach(function (it) {
+      var st = ' stroke="' + (it.stroke || '#263238') + '" stroke-width="' + (it.sw || 1.6) + '"' + (it.dash ? ' stroke-dasharray="6 4"' : '') + ' vector-effect="non-scaling-stroke"';
+      if (it.t === 'p') body += '<path d="M' + it.pts.map(function (p) { return p[0].toFixed(2) + ' ' + p[1].toFixed(2); }).join(' L') + (it.closed ? ' Z' : '') + '" fill="' + (it.fill || 'none') + '"' + st + '/>';
+      else if (it.t === 'c') body += '<circle cx="' + it.cx.toFixed(2) + '" cy="' + it.cy.toFixed(2) + '" r="' + it.r.toFixed(2) + '" fill="' + (it.fill || 'none') + '"' + st + '/>';
+      else if (it.t === 'l') body += '<line x1="' + it.x1.toFixed(2) + '" y1="' + it.y1.toFixed(2) + '" x2="' + it.x2.toFixed(2) + '" y2="' + it.y2.toFixed(2) + '"' + st + '/>';
+      else body += '<text x="' + it.x.toFixed(2) + '" y="' + it.y.toFixed(2) + '" font-size="' + (fs * (it.k || 1)).toFixed(2) + '" text-anchor="middle" fill="' + (it.fill || '#e8590c') + '" font-weight="700">' + it.s + '</text>';
+    });
+    return { W: W, H: H, svg: svgWrap(mnx - pad, mny - pad, W + 2 * pad, H + 2 * pad, body, id) };
+  }
+  function arcPts(cx, cy, r, a0, a1, m) { var a = [], i; for (i = 0; i <= m; i++) { var t = a0 + (a1 - a0) * i / m; a.push([cx + r * Math.cos(t), cy + r * Math.sin(t)]); } return a; }
+  function btns(p) { return '<div class="row2"><button class="btn line" id="' + p + 'Print">طباعة 1:1</button><button class="btn alt" id="' + p + 'Share">إرسال واتساب</button></div>'; }
+  function finish(p, out, h, svgId, shareTxt) {
+    out.innerHTML = h;
+    $(p + 'Print').onclick = function () { printSvg(svgId); };
+    shareBtn(p + 'Share', shareTxt);
+    out.scrollIntoView({ behavior: 'smooth' });
+  }
+  function bad(out, m) { errBox(out, m); }
+
+  // ===== 1. cylinder =====
+  defView({
+    id: 'cy', title: 'أسطوانة / ماسورة', icon: '<path d="M18 22 L18 58 A22 7 0 0 0 62 58 L62 22 Z" fill="url(#gH)"' + ST + '/><ellipse cx="40" cy="22" rx="22" ry="7" fill="url(#gT)"' + ST + '/>',
+    fields: [{ id: 'D', label: 'D القطر (مم)', val: 200 }, { id: 'L', label: 'L الطول (مم)', val: 500 }, THK, MODE],
+    diag: '<path d="M80 40 L80 140 A70 16 0 0 0 220 140 L220 40 Z" fill="#cfd8dc" stroke="#263238" stroke-width="2.5"/><ellipse cx="150" cy="40" rx="70" ry="16" fill="#eceff1" stroke="#263238" stroke-width="2.5"/><text x="150" y="30" text-anchor="middle" font-size="15" font-weight="700" fill="#e8590c">D</text><text x="240" y="95" font-size="15" font-weight="700" fill="#e8590c">L</text>',
+    calc: function (p, out) {
+      var t = V(p, 'T'), D0 = V(p, 'D'), L = V(p, 'L');
+      if (!(D0 > 0) || !(L > 0) || !(t >= 0)) { bad(out, 'راجع الأرقام.'); return; }
+      var D = toMean(D0, t, VS(p, 'M')); if (D <= 0) { bad(out, 'السمك كبير على القطر.'); return; }
+      var c = S2.cylinder(D, L), w = steelWeightKg(c.area, t);
+      var h = '<div class="card"><h2>النتيجة</h2><div class="res">' + cell('عرض الفرد (المحيط)', f1(c.width), 'مم', true) + cell('طول الفرد', f1(L), 'مم', true) + cell('القُطر للتربيع', f1(c.diag), 'مم') + cell('المساحة', f1(c.area / 100), 'سم²') + cell('الوزن', f2(w), 'كجم') + '</div></div>';
+      var d = drawItems([{ t: 'p', pts: [[0, 0], [c.width, 0], [c.width, L], [0, L]], closed: true, fill: '#eef2f4' }, { t: 'l', x1: 0, y1: 0, x2: c.width, y2: L, stroke: '#e8590c', dash: 1, sw: 1 }, { t: 'l', x1: c.width, y1: 0, x2: 0, y2: L, stroke: '#e8590c', dash: 1, sw: 1 }], 'cySvg');
+      h += '<div class="card"><h2>رسم الفرد (مقاس حقيقي)</h2>' + d.svg + '<p class="note">مستطيل ' + f1(c.width) + ' × ' + f1(L) + ' مم. قيس القُطرين ' + f1(c.diag) + ' مم، لو متساويين الفرد مربع صح قبل اللف.</p>' + btns(p) + '</div>';
+      finish(p, out, h, 'cySvg', 'أسطوانة\nD=' + f1(D) + ' L=' + f1(L) + '\nعرض الفرد: ' + f1(c.width) + '\nالقطر: ' + f1(c.diag) + '\nالوزن: ' + f2(w) + ' كجم');
+    }
+  });
+
+  // ===== 2. tee at angle =====
+  function teeCommon(p, out, kind) {
+    var t = V(p, 'T'), mode = VS(p, 'M'), Dm = toMean(V(p, 'Dm'), t, mode), Db = toMean(V(p, 'Db'), t, mode), al = V(p, 'A'), L = V(p, 'L'), n = parseInt(VS(p, 'n'), 10);
+    if (!(Dm > 0) || !(Db > 0) || !(L > 0) || !(al > 0) || !(t >= 0)) { bad(out, 'راجع الأرقام.'); return null; }
+    if (Db > Dm) { bad(out, 'قطر الفرع لازم يكون أصغر من أو يساوي قطر الماسورة الأساسية.'); return null; }
+    if (al < 10 || al > 90) { bad(out, 'الزاوية بين 10 و 90 درجة.'); return null; }
+    return { t: t, Dm: Dm, Db: Db, al: al, L: L, n: n };
+  }
+  function stripCard(e, W, n, id, extra) {
+    var fine = [], i, Rr = e.Dm / 2, rr = e.Db / 2;
+    return stripSvg(W, e.ord, n, id, e.fine);
+  }
+  defView({
+    id: 'ta', title: 'تي بزاوية', icon: '<rect x="8" y="46" width="64" height="20" rx="3" fill="url(#gH)"' + ST + '/><path d="M26 46 L44 14 L58 22 L44 46 Z" fill="url(#gV)"' + ST + '/>',
+    fields: [{ id: 'Dm', label: 'قطر الماسورة الأساسية', val: 200 }, { id: 'Db', label: 'قطر الفرع', val: 100 }, { id: 'A', label: 'α زاوية الفرع على الأساسية (درجة)', val: 45 }, { id: 'L', label: 'L طول محور الفرع من نقطة التقاطع', val: 400 }, { id: 'n', label: 'عدد القسمات (n)', opts: [[8, 8], [12, 12], [16, 16], [24, 24]], val: 12 }, THK, MODE],
+    hint: 'الزاوية α بين محور الفرع ومحور الماسورة الأساسية (٩٠ = تي عادي). المحوران بيتقاطعوا.',
+    diag: '<rect x="30" y="110" width="240" height="46" rx="6" fill="#cfd8dc" stroke="#263238" stroke-width="2.5"/><path d="M110 110 L180 28 L220 56 L170 110 Z" fill="#eceff1" stroke="#263238" stroke-width="2.5"/><line x1="150" y1="133" x2="236" y2="42" stroke="#90a4ae" stroke-dasharray="6 4"/><text x="196" y="124" font-size="15" font-weight="700" fill="#e8590c">α</text><text x="228" y="40" font-size="15" font-weight="700" fill="#e8590c">L</text>',
+    calc: function (p, out) {
+      var q = teeCommon(p, out); if (!q) return;
+      var e = S2.teeAngle(q.Dm, q.Db, q.al, q.L, q.n);
+      if (!(q.L > e.sMax)) { bad(out, 'L صغير: لازم يكون أكبر من ' + f1(e.sMax) + ' مم.'); return; }
+      var w = steelWeightKg(e.branchArea, q.t), h = '', i;
+      h += '<div class="card"><h2>النتيجة</h2><div class="res">' + cell('عرض فرد الفرع', f1(e.width), 'مم', true) + cell('أطول ضلع', f1(e.hMax), 'مم', true) + cell('أقصر ضلع', f1(e.hMin), 'مم') + cell('مساحة الفتحة', f1(e.holeArea / 100), 'سم²') + cell('وزن الفرع', f2(w), 'كجم') + '</div></div>';
+      var fine = [], R = q.Dm / 2, r = q.Db / 2, a = q.al * Math.PI / 180;
+      for (i = 0; i <= 120; i++) fine.push([e.width * i / 120, q.L - S2.branchS(R, r, a, 2 * Math.PI * i / 120)]);
+      h += '<div class="card"><h2>فرد الفرع (مقاس حقيقي)</h2>' + stripSvg(e.width, e.ord, q.n, 'taSvg', fine) + '<p class="note">الصفر والأخير = اللحام. الصفر = أطول جنب (ناحية الزاوية المنفرجة). الأبعاد: ' + f1(e.width) + ' × ' + f1(e.hMax) + ' مم.</p>' + btns(p) + '</div>';
+      h += '<div class="card"><h2>جدول الارتفاعات</h2>' + ordTable(e.ord.map(function (o) { return [o.x, o.h]; }), ['المسافة', 'الارتفاع']) + '<p class="note">الارتفاع = L − s، و s = (√(R² − r²sin²θ) − r·cosθ·cosα) ÷ sinα.</p></div>';
+      var hp = e.hole.slice(0, q.n + 1).map(function (pp) { return [pp.x, pp.u]; });
+      h += '<div class="card"><h2>فتحة الماسورة الأساسية</h2><p class="note">لف شريط ورق حوالين الماسورة وارسم النقط (س = على طول الماسورة من نقطة تقاطع المحورين، ناحية طرف الفرع المائل = موجب. ص = المسافة على المحيط من أعلى نقطة).</p>' + ordTable(hp, ['س (مم)', 'ص (مم)']) + '</div>';
+      finish(p, out, h, 'taSvg', 'تي بزاوية ' + f1(q.al) + '°\nDm=' + f1(q.Dm) + ' Db=' + f1(q.Db) + ' L=' + f1(q.L) + '\nعرض فرد الفرع: ' + f1(e.width) + '\nأطول/أقصر ضلع: ' + f1(e.hMax) + ' / ' + f1(e.hMin) + '\nوزن الفرع: ' + f2(w) + ' كجم');
+    }
+  });
+
+  // ===== 3. Y: two branches =====
+  defView({
+    id: 'yy', title: 'Y فرعين / بنطلون', icon: '<rect x="8" y="34" width="26" height="22" rx="3" fill="url(#gH)"' + ST + '/><path d="M34 36 L66 10 L74 22 L40 46 Z" fill="url(#gV)"' + ST + '/><path d="M34 54 L66 80 L74 68 L40 44 Z" fill="url(#gV)"' + ST + '/>',
+    fields: [{ id: 'K', label: 'النوع', opts: [['br', 'بنطلون: الأساسية بتنتهي والفرعين بيطلعوا'], ['tw', 'فرعين قدام بعض على ماسورة مكملة']], val: 'br', full: true }, { id: 'Dm', label: 'قطر الماسورة الأساسية', val: 500 }, { id: 'Db', label: 'قطر كل فرع', val: 200 }, { id: 'A', label: 'β زاوية كل فرع عن المحور (درجة)', val: 30 }, { id: 'L', label: 'L طول محور الفرع', val: 600 }, { id: 'n', label: 'عدد القسمات (n)', opts: [[8, 8], [12, 12], [16, 16], [24, 24]], val: 12 }, THK, MODE],
+    hint: 'بنطلون: الفرع بيتقطع بمستوى عمودي على الأساسية عند نقطة اللمس بين الفرعين. الفرعين زي بعض (متماثلين).',
+    diag: '<rect x="20" y="70" width="90" height="50" rx="6" fill="#cfd8dc" stroke="#263238" stroke-width="2.5"/><path d="M110 74 L250 20 L270 52 L110 96 Z" fill="#eceff1" stroke="#263238" stroke-width="2.5"/><path d="M110 94 L250 164 L270 132 L110 116 Z" fill="#eceff1" stroke="#263238" stroke-width="2.5"/><text x="155" y="100" font-size="15" font-weight="700" fill="#e8590c">β</text>',
+    calc: function (p, out) {
+      var t = V(p, 'T'), mode = VS(p, 'M'), Dm = toMean(V(p, 'Dm'), t, mode), Db = toMean(V(p, 'Db'), t, mode), be = V(p, 'A'), L = V(p, 'L'), n = parseInt(VS(p, 'n'), 10), kind = VS(p, 'K');
+      if (!(Dm > 0) || !(Db > 0) || !(L > 0) || !(be > 0) || !(t >= 0)) { bad(out, 'راجع الأرقام.'); return; }
+      if (be < 10 || be > 80) { bad(out, 'الزاوية بين 10 و 80 درجة.'); return; }
+      var h = '', i, w;
+      if (kind === 'br') {
+        var b = S2.breeches(Dm, Db, be, L, n);
+        if (!b.ok) { bad(out, 'L صغير. لازم يكون أكبر من ' + f1(L - b.hMin) + ' مم.'); return; }
+        if (!b.fit) { bad(out, 'قطر الأساسية صغير: الفرعين بيوصلوا لمسافة ' + f1(b.reach) + ' مم من المحور. لازم قطر الأساسية على الأقل ' + f1(2 * b.reach) + ' مم.'); return; }
+        w = steelWeightKg(b.branchArea, t);
+        h += '<div class="card"><h2>النتيجة (لكل فرع، الفرعين زي بعض)</h2><div class="res">' + cell('عرض فرد الفرع', f1(b.width), 'مم', true) + cell('أطول ضلع', f1(b.hMax), 'مم', true) + cell('أقصر ضلع', f1(b.hMin), 'مم') + cell('بُعد قطع الوصلة عن التقاطع', f1(b.x0), 'مم') + cell('طول قطع الوصلة (بيضاوي)', f1(b.ellMajor), 'مم') + cell('وزن فرع واحد', f2(w), 'كجم') + '</div></div>';
+        var fine = [], r = Db / 2, bb = be * Math.PI / 180;
+        for (i = 0; i <= 120; i++) { var tt = 2 * Math.PI * i / 120; fine.push([b.width * i / 120, L - (b.x0 + r * Math.cos(tt) * Math.sin(bb)) / Math.cos(bb)]); }
+        h += '<div class="card"><h2>فرد الفرع (مقاس حقيقي)</h2>' + stripSvg(b.width, b.ord, n, 'yySvg', fine) + '<p class="note">اعمل فرعين بنفس الفرد. الصفر والأخير = اللحام. الحافة المنحنية = ناحية الوصلة. الأبعاد: ' + f1(b.width) + ' × ' + f1(b.hMax) + ' مم.</p>' + btns(p) + '</div>';
+        h += '<div class="card"><h2>جدول الارتفاعات</h2>' + ordTable(b.ord.map(function (o) { return [o.x, o.h]; }), ['المسافة', 'الارتفاع']) + '<p class="note">الفرعين بيتلامسوا عند خط الوسط. الوصلة مع الأساسية: بيضاوي بطول ' + f1(b.ellMajor) + ' وعرض ' + f1(b.ellMinor) + ' مم لكل فرع. مقدار الفرق بين دايرة الأساسية والبيضاويين بتسده بقطعة وصل بالمقاس.</p></div>';
+        finish(p, out, h, 'yySvg', 'بنطلون Y\nDm=' + f1(Dm) + ' Db=' + f1(Db) + ' β=' + f1(be) + '° L=' + f1(L) + '\nعرض فرد الفرع: ' + f1(b.width) + '\nأطول/أقصر: ' + f1(b.hMax) + ' / ' + f1(b.hMin) + '\nوزن الفرع: ' + f2(w) + ' كجم');
+      } else {
+        if (Db > Dm) { bad(out, 'قطر الفرع لازم يكون أصغر من أو يساوي الأساسية.'); return; }
+        var e = S2.twinY(Dm, Db, be, L, n);
+        if (!(L > e.sMax)) { bad(out, 'L صغير: لازم يكون أكبر من ' + f1(e.sMax) + ' مم.'); return; }
+        if (e.holesTouch) { bad(out, 'الفرعين كبار على الأساسية، الفتحتين هيتقابلوا. صغّر قطر الفرع.'); return; }
+        w = steelWeightKg(e.branchArea, t);
+        h += '<div class="card"><h2>النتيجة (لكل فرع، الفرعين زي بعض على جنبين متقابلين)</h2><div class="res">' + cell('عرض فرد الفرع', f1(e.width), 'مم', true) + cell('أطول ضلع', f1(e.hMax), 'مم', true) + cell('أقصر ضلع', f1(e.hMin), 'مم') + cell('مساحة الفتحة الواحدة', f1(e.holeArea / 100), 'سم²') + cell('وزن فرع واحد', f2(w), 'كجم') + '</div></div>';
+        var fn = [], R = Dm / 2, r2 = Db / 2, a2 = be * Math.PI / 180;
+        for (i = 0; i <= 120; i++) fn.push([e.width * i / 120, L - S2.branchS(R, r2, a2, 2 * Math.PI * i / 120)]);
+        h += '<div class="card"><h2>فرد الفرع (مقاس حقيقي)</h2>' + stripSvg(e.width, e.ord, n, 'yySvg', fn) + '<p class="note">الصفر والأخير = اللحام. الصفر = أطول جنب. الأبعاد: ' + f1(e.width) + ' × ' + f1(e.hMax) + ' مم.</p>' + btns(p) + '</div>';
+        h += '<div class="card"><h2>جدول الارتفاعات</h2>' + ordTable(e.ord.map(function (o) { return [o.x, o.h]; }), ['المسافة', 'الارتفاع']) + '</div>';
+        var hp = e.hole.slice(0, n + 1).map(function (pp) { return [pp.x, pp.u]; });
+        h += '<div class="card"><h2>الفتحتين في الماسورة الأساسية</h2><p class="note">الفتحة التانية على الجنب المقابل بالظبط (نص المحيط = ' + f1(Math.PI * Dm / 2) + ' مم بعيد). س على طول الماسورة من نقطة التقاطع. ص على المحيط من أعلى نقطة الفتحة.</p>' + ordTable(hp, ['س (مم)', 'ص (مم)']) + '</div>';
+        finish(p, out, h, 'yySvg', 'Y فرعين\nDm=' + f1(Dm) + ' Db=' + f1(Db) + ' β=' + f1(be) + '° L=' + f1(L) + '\nعرض فرد الفرع: ' + f1(e.width) + '\nأطول/أقصر: ' + f1(e.hMax) + ' / ' + f1(e.hMin) + '\nوزن الفرع: ' + f2(w) + ' كجم');
+      }
+    }
+  });
+
+  // ===== 4. rectangle transition =====
+  defView({
+    id: 'rt', title: 'مستطيل لمستطيل', icon: '<path d="M10 62 L22 24 L58 24 L70 62 Z" fill="url(#gH)"' + ST + '/><path d="M22 24 L58 24 L52 14 L28 14 Z" fill="url(#gT)"' + ST + '/>',
+    fields: [{ id: 'A1', label: 'عرض القاعدة (تحت)', val: 400 }, { id: 'B1', label: 'عمق القاعدة (تحت)', val: 300 }, { id: 'A2', label: 'عرض القمة (فوق)', val: 200 }, { id: 'B2', label: 'عمق القمة (فوق)', val: 100 }, { id: 'H', label: 'H الارتفاع', val: 250 }, { id: 'X', label: 'إزاحة القمة جنب (عرض)', val: 0 }, { id: 'Y', label: 'إزاحة القمة قدام (عمق)', val: 0 }, THK],
+    hint: 'كل الأبعاد مقاسة على الصاج (من الجوا أو من بره زي ما تحب، بس خليهم كلهم زي بعض). الإزاحة صفر = القمة في النص.',
+    diag: '<path d="M40 140 L90 50 L210 50 L260 140 Z" fill="#cfd8dc" stroke="#263238" stroke-width="2.5"/><path d="M90 50 L210 50 L190 28 L110 28 Z" fill="#eceff1" stroke="#263238" stroke-width="2.5"/><text x="150" y="160" text-anchor="middle" font-size="15" font-weight="700" fill="#e8590c">A1 × B1</text><text x="150" y="20" text-anchor="middle" font-size="15" font-weight="700" fill="#e8590c">A2 × B2</text>',
+    calc: function (p, out) {
+      var A1 = V(p, 'A1'), B1 = V(p, 'B1'), A2 = V(p, 'A2'), B2 = V(p, 'B2'), H = V(p, 'H'), dx = V(p, 'X'), dy = V(p, 'Y'), t = V(p, 'T');
+      if (!(A1 > 0) || !(B1 > 0) || !(A2 > 0) || !(B2 > 0) || !(H > 0) || isNaN(dx) || isNaN(dy) || !(t >= 0)) { bad(out, 'راجع الأرقام: كل الأبعاد أكبر من صفر.'); return; }
+      var r = S2.rectTransition(A1, B1, A2, B2, H, dx, dy), w = steelWeightKg(r.area, t), h = '', k, nm = ['وش أمامي (+ص)', 'جنب (−س)', 'وش خلفي (−ص)', 'جنب (+س)'];
+      h += '<div class="card"><h2>النتيجة</h2><div class="res">' + cell('المساحة', f1(r.area / 100), 'سم²') + cell('الوزن', f2(w), 'كجم') + '</div></div>';
+      var items = [], lay = r.layout, i, cx, cy;
+      for (k = 0; k < 4; k++) {
+        items.push({ t: 'p', pts: lay[k], closed: true, fill: '#eef2f4' });
+        cx = (lay[k][0][0] + lay[k][1][0] + lay[k][2][0] + lay[k][3][0]) / 4; cy = (lay[k][0][1] + lay[k][1][1] + lay[k][2][1] + lay[k][3][1]) / 4;
+        items.push({ t: 'x', x: cx, y: cy, s: String(k + 1), k: 1.6 });
+        items.push({ t: 'l', x1: lay[k][0][0], y1: lay[k][0][1], x2: lay[k][2][0], y2: lay[k][2][1], stroke: '#e8590c', dash: 1, sw: 1 });
+      }
+      var d = drawItems(items, 'rtSvg');
+      h += '<div class="card"><h2>رسم الفرد (مقاس حقيقي)</h2>' + d.svg + '<p class="note">أربع قطع مفرودة جنب بعض على خطوط الطي. الخط المنقط = القُطر. الأبعاد: ' + f1(d.W) + ' × ' + f1(d.H) + ' مم. اللحام عند الحافة اليمنى لقطعة ١ واليسرى لقطعة ٤.</p>' + btns(p) + '</div>';
+      h += '<div class="card"><h2>أبعاد كل وش</h2><table><tr><th>#</th><th>تحت</th><th>فوق</th><th>الجنب</th><th>الارتفاع الحقيقي</th><th>قُطر</th></tr>';
+      for (k = 0; k < 4; k++) { var F = r.faces[k]; h += '<tr><td>' + (k + 1) + '</td><td>' + f1(F.bw) + '</td><td>' + f1(F.tw) + '</td><td>' + f1(F.s1) + ' / ' + f1(F.s2) + '</td><td><b>' + f1(F.ph) + '</b></td><td>' + f1(F.d1) + '</td></tr>'; }
+      h += '</table><p class="note">كل وش شبه منحرف مستوي (ضلعين متوازيين). ١ ' + nm[0] + '، ٢ ' + nm[1] + '، ٣ ' + nm[2] + '، ٤ ' + nm[3] + '. الارتفاع الحقيقي = البعد المتعامد بين ضلعي التوازي.</p></div>';
+      finish(p, out, h, 'rtSvg', 'مستطيل لمستطيل\nتحت ' + f1(A1) + '×' + f1(B1) + ' فوق ' + f1(A2) + '×' + f1(B2) + ' H=' + f1(H) + '\nالوزن: ' + f2(w) + ' كجم');
+    }
+  });
+
+  // ===== 5. round to round with tilted top =====
+  defView({
+    id: 'tc', title: 'دائرة لدائرة بزاوية', icon: '<path d="M16 62 A24 8 0 0 0 64 62 L58 30 L28 18 Z" fill="url(#gH)"' + ST + '/><path d="M28 18 L58 30" stroke="var(--o)" stroke-width="3"/>',
+    fields: [{ id: 'D2', label: 'D2 قطر تحت', val: 200 }, { id: 'D1', label: 'D1 قطر فوق', val: 100 }, { id: 'H', label: 'H ارتفاع سنتر الفوهة العليا', val: 200 }, { id: 'X', label: 'X إزاحة السنتر', val: 0 }, { id: 'G', label: 'γ ميل الفوهة العليا (درجة)', val: 30 }, { id: 'n', label: 'عدد القسمات (n)', opts: [[8, 8], [12, 12], [16, 16], [24, 24]], val: 16 }, THK, MODE],
+    hint: 'الفوهة السفلى أفقية. الفوهة العليا مايلة بزاوية γ. الفرد بالتثليث (طريقة المثلثات) زي المخفض المايل.',
+    diag: '<ellipse cx="150" cy="140" rx="90" ry="20" fill="#cfd8dc" stroke="#263238" stroke-width="2.5"/><path d="M60 140 L112 52 L188 28 L240 140" fill="#cfd8dc" stroke="#263238" stroke-width="2.5"/><line x1="112" y1="52" x2="188" y2="28" stroke="#e8590c" stroke-width="3"/><text x="150" y="176" text-anchor="middle" font-size="15" font-weight="700" fill="#e8590c">D2</text><text x="150" y="30" text-anchor="middle" font-size="15" font-weight="700" fill="#e8590c">γ</text>',
+    calc: function (p, out) {
+      var t = V(p, 'T'), mode = VS(p, 'M'), d1 = toMean(V(p, 'D1'), t, mode), d2 = toMean(V(p, 'D2'), t, mode), H = V(p, 'H'), X = V(p, 'X'), g = V(p, 'G'), n = parseInt(VS(p, 'n'), 10);
+      if (!(d1 > 0) || !(d2 > 0) || !(H > 0) || isNaN(X) || isNaN(g) || g < 0 || g > 60 || !(t >= 0)) { bad(out, 'راجع الأرقام: الميل من صفر لـ 60 درجة.'); return; }
+      var e = S2.tiltCone(d2, d1, H, X, g, n);
+      if (!e.ok) { bad(out, 'الارتفاع قليل على الميل ده: حافة الفوهة العليا بتنزل تحت القاعدة. زوّد H.'); return; }
+      var w = steelWeightKg(e.area, t), h = '', i;
+      h += '<div class="card"><h2>النتيجة</h2><div class="res">' + cell('أقصر خط مائل', f1(e.genMin), 'مم', true) + cell('أطول خط مائل', f1(e.genMax), 'مم', true) + cell('المساحة', f1(e.area / 100), 'سم²') + cell('الوزن', f2(w), 'كجم') + cell('وتر القاعدة', f2(e.bch[0]), 'مم') + cell('وتر القمة', f2(e.tch[0]), 'مم') + '</div></div>';
+      var rb = e.FB.slice(), rt = e.FT.slice(), poly = rb.concat(rt), lines = [], labels = [];
+      for (i = 0; i <= n; i++) { lines.push([rb[i], rt[i]]); if (i < n) lines.push([rb[i + 1], rt[i]]); }
+      for (i = 0; i <= n; i++) { var dx = rt[i][0] - rb[i][0], dy = rt[i][1] - rb[i][1], len = Math.hypot(dx, dy) || 1; labels.push([rt[i][0] + dx / len * e.genMax * .06, rt[i][1] + dy / len * e.genMax * .06, i]); }
+      var d = triSvg(poly, [rb, rt], lines, labels, 'tcSvg');
+      h += '<div class="card"><h2>رسم الفرد بالتثليث (مقاس حقيقي)</h2>' + d.svg + '<p class="note">الصفر والأخير = خط اللحام (طوله ' + f1(e.gen[0]) + ' مم). الأبعاد: ' + f1(d.W) + ' × ' + f1(d.H) + ' مم.</p>' + btns(p) + '</div>';
+      h += '<div class="card"><h2>جدول التثليث</h2><table><tr><th>#</th><th>خط مائل (تحت لفوق)</th><th>قطري</th></tr>';
+      for (i = 0; i < n; i++) h += '<tr><td>' + i + '</td><td>' + f2(e.gen[i]) + '</td><td>' + f2(e.dia[i]) + '</td></tr>';
+      h += '</table><p class="note">وتر القاعدة = ' + f2(e.bch[0]) + ' مم. وتر القمة = ' + f2(e.tch[0]) + ' مم. كل مثلث من تلات أضلاع.</p></div>';
+      finish(p, out, h, 'tcSvg', 'دائرة لدائرة بزاوية\nD2=' + f1(d2) + ' D1=' + f1(d1) + ' H=' + f1(H) + ' X=' + f1(X) + ' γ=' + f1(g) + '°\nأقصر/أطول خط: ' + f1(e.genMin) + ' / ' + f1(e.genMax) + '\nالوزن: ' + f2(w) + ' كجم');
+    }
+  });
+
+  // ===== 6. dished head =====
+  defView({
+    id: 'dh', title: 'قاع مقعر / طاقية', icon: '<path d="M10 28 Q40 90 70 28 Z" fill="url(#gH)"' + ST + '/><ellipse cx="40" cy="28" rx="30" ry="6" fill="url(#gT)"' + ST + '/>',
+    fields: [{ id: 'K', label: 'النوع', opts: [['sp', 'كروي (قطر وعمق)'], ['to', 'طبق (نصف قطر الكورة ونصف قطر الركبة)']], val: 'to', full: true }, { id: 'D', label: 'D القطر (مم)', val: 1000 }, { id: 'h', label: 'h العمق (للكروي فقط)', val: 200 }, { id: 'Rc', label: 'Rc نصف قطر الكورة (للطبق)', val: 1000 }, { id: 'rk', label: 'rk نصف قطر الركبة (للطبق)', val: 100 }, { id: 'F', label: 'الجزء المستقيم (الفلانشة) مم', val: 40 }, THK],
+    hint: 'القطر = المتوسط. القرص بيتحسب بالمساحة المتساوية من غير نقص السمك عند الكبس (زود هامش للقص من عندك).',
+    diag: '<path d="M30 50 Q150 190 270 50 Z" fill="#cfd8dc" stroke="#263238" stroke-width="2.5"/><line x1="30" y1="46" x2="270" y2="46" stroke="#e8590c" stroke-width="2"/><text x="150" y="38" text-anchor="middle" font-size="15" font-weight="700" fill="#e8590c">D</text><text x="150" y="110" text-anchor="middle" font-size="15" font-weight="700" fill="#e8590c">h</text>',
+    calc: function (p, out) {
+      var t = V(p, 'T'), D = V(p, 'D'), F = V(p, 'F'), kind = VS(p, 'K'), h = '', r, prof = [], i;
+      if (!(D > 0) || !(F >= 0) || !(t >= 0)) { bad(out, 'راجع الأرقام.'); return; }
+      if (kind === 'sp') {
+        var hh = V(p, 'h'); if (!(hh > 0) || hh > D / 2) { bad(out, 'العمق من صفر لنص القطر.'); return; }
+        r = S2.sphericalDish(D, hh, F);
+        var al = Math.asin((D / 2) / r.Rs);
+        for (i = 0; i <= 40; i++) { var a = al * i / 40; prof.push([r.Rs * Math.sin(a), r.Rs * (1 - Math.cos(a))]); }
+        h += '<div class="card"><h2>النتيجة</h2><div class="res">' + cell('قطر القرص', f1(r.blank), 'مم', true) + cell('نصف قطر الكورة', f1(r.Rs), 'مم') + cell('طول القوس', f1(r.arcLen), 'مم') + cell('المساحة', f1(r.area / 100), 'سم²') + cell('وزن القرص', f2(steelWeightKg(r.area, t)), 'كجم') + '</div></div>';
+      } else {
+        var Rc = V(p, 'Rc'), rk = V(p, 'rk'); r = S2.torisphericalHead(D, Rc, rk, F);
+        if (!r.ok) { bad(out, 'راجع Rc و rk: rk أصغر من Rc، و rk أصغر من نص القطر، ومنطق الهندسة لازم يقفل.'); return; }
+        var ph = r.phiDeg * Math.PI / 180, xk = D / 2 - rk, yk = r.h;
+        for (i = 0; i <= 30; i++) { var a1 = ph * i / 30; prof.push([Rc * Math.sin(a1), Rc * (1 - Math.cos(a1))]); }
+        for (i = 1; i <= 20; i++) { var q = ph + (Math.PI / 2 - ph) * i / 20; prof.push([xk + rk * Math.sin(q), yk - rk * Math.cos(q)]); }
+        h += '<div class="card"><h2>النتيجة</h2><div class="res">' + cell('قطر القرص', f1(r.blank), 'مم', true) + cell('عمق الطبق h', f1(r.h), 'مم') + cell('العمق مع الفلانشة', f1(r.totalDepth), 'مم') + cell('مساحة الكورة', f1(r.areaCrown / 100), 'سم²') + cell('مساحة الركبة', f1(r.areaKnuckle / 100), 'سم²') + cell('المساحة الكلية', f1(r.area / 100), 'سم²') + cell('وزن القرص', f2(steelWeightKg(r.area, t)), 'كجم') + '</div></div>';
+      }
+      var blank = r.blank, items = [{ t: 'c', cx: blank / 2, cy: blank / 2, r: blank / 2, fill: '#eef2f4' }, { t: 'l', x1: 0, y1: blank / 2, x2: blank, y2: blank / 2, stroke: '#e8590c', dash: 1, sw: 1 }, { t: 'l', x1: blank / 2, y1: 0, x2: blank / 2, y2: blank, stroke: '#e8590c', dash: 1, sw: 1 }];
+      var d = drawItems(items, 'dhSvg');
+      var fh = F, half = prof.map(function (q) { return [q[0], q[1]]; }), full = half.slice().reverse().map(function (q) { return [-q[0], q[1]]; }).concat(half);
+      var last = half[half.length - 1];
+      var pr = drawItems([{ t: 'p', pts: full, fill: 'none', sw: 2 }, { t: 'p', pts: [[last[0], last[1]], [last[0], last[1] + fh]], sw: 2 }, { t: 'p', pts: [[-last[0], last[1]], [-last[0], last[1] + fh]], sw: 2 }, { t: 'l', x1: -last[0], y1: 0, x2: last[0], y2: 0, stroke: '#e8590c', dash: 1, sw: 1 }], 'dhProf');
+      h += '<div class="card"><h2>القطاع (مقاس حقيقي)</h2>' + pr.svg + '<p class="note">القطر ' + f1(D) + ' مم. العمق ' + f1(last[1]) + ' مم ' + (fh > 0 ? '+ فلانشة ' + f1(fh) + ' مم' : '') + '.</p></div>';
+      h += '<div class="card"><h2>القرص (مقاس حقيقي)</h2>' + d.svg + '<p class="note">قرص دايرة قطره ' + f1(blank) + ' مم. بيتكبس أو يتدور على القالب.</p>' + btns(p) + '</div>';
+      finish(p, out, h, 'dhSvg', 'قاع مقعر\nD=' + f1(D) + '\nقطر القرص: ' + f1(blank) + '\nالوزن: ' + f2(steelWeightKg(r.area, t)) + ' كجم');
+    }
+  });
+
+  // ===== 7. dome / sphere from gores =====
+  defView({
+    id: 'dm', title: 'كورة / سقف قبة', icon: '<path d="M10 56 A30 36 0 0 1 70 56 Z" fill="url(#gH)"' + ST + '/><path d="M40 20 L40 56 M25 28 Q28 44 30 56 M55 28 Q52 44 50 56" fill="none"' + ST + '/>',
+    fields: [{ id: 'D', label: 'D قطر الكورة (مم)', val: 1000 }, { id: 'G', label: 'عدد الشرائح (جور)', opts: [[6, 6], [8, 8], [12, 12], [16, 16], [24, 24]], val: 12 }, { id: 'C', label: 'الغطاء من القمة', opts: [[90, 'نص كورة (٩٠°)'], [60, 'قبة واطية (٦٠°)'], [120, 'أكتر من نص (١٢٠°)'], [180, 'كورة كاملة (١٨٠°)']], val: 90 }, { id: 'm', label: 'عدد النقط على الشريحة', opts: [[10, 10], [20, 20]], val: 10 }, THK],
+    hint: 'الكورة بتتعمل من شرائح زي قشر البرتقان، كل شريحة بتتقص بنفس الفرد.',
+    diag: '<path d="M60 130 A90 100 0 0 1 240 130 Z" fill="#cfd8dc" stroke="#263238" stroke-width="2.5"/><path d="M150 30 L150 130 M105 50 Q116 92 118 130 M195 50 Q184 92 182 130" fill="none" stroke="#e8590c" stroke-width="2" stroke-dasharray="6 4"/><text x="150" y="156" text-anchor="middle" font-size="15" font-weight="700" fill="#e8590c">D</text>',
+    calc: function (p, out) {
+      var t = V(p, 'T'), D = V(p, 'D'), nG = parseInt(VS(p, 'G'), 10), cap = parseFloat(VS(p, 'C')), m = parseInt(VS(p, 'm'), 10);
+      if (!(D > 0) || !(t >= 0)) { bad(out, 'راجع الأرقام.'); return; }
+      var d = S2.domeGores(D, nG, cap, m), w = steelWeightKg(d.totalArea, t), i, h = '';
+      h += '<div class="card"><h2>النتيجة (شريحة واحدة)</h2><div class="res">' + cell('طول الشريحة', f1(d.length), 'مم', true) + cell('أعرض نقطة', f1(d.maxW), 'مم', true) + cell('عدد الشرائح', String(nG), '') + cell('المساحة الكلية', f1(d.totalArea / 100), 'سم²') + cell('الوزن كله', f2(w), 'كجم') + '</div></div>';
+      var L = [], R = [];
+      for (i = 0; i < d.rows.length; i++) { L.push([-d.rows[i].w / 2, d.rows[i].s]); R.push([d.rows[i].w / 2, d.rows[i].s]); }
+      var pts = L.concat(R.slice().reverse()), items = [{ t: 'p', pts: pts, closed: true, fill: '#eef2f4' }, { t: 'l', x1: 0, y1: 0, x2: 0, y2: d.length, stroke: '#90a4ae', dash: 1, sw: 1 }];
+      for (i = 0; i < d.rows.length; i++) { items.push({ t: 'l', x1: L[i][0], y1: L[i][1], x2: R[i][0], y2: R[i][1], stroke: '#e8590c', dash: 1, sw: 1 }); items.push({ t: 'x', x: R[i][0] + d.length * .04, y: R[i][1] + d.length * .01, s: String(i) }); }
+      var dr = drawItems(items, 'dmSvg');
+      h += '<div class="card"><h2>الشريحة (مقاس حقيقي)</h2>' + dr.svg + '<p class="note">الصفر = القمة. الأبعاد: ' + f1(dr.W) + ' × ' + f1(dr.H) + ' مم. اقطع ' + nG + ' شرايح زي بعض.</p>' + btns(p) + '</div>';
+      h += '<div class="card"><h2>جدول العرض</h2><table><tr><th>#</th><th>المسافة من القمة</th><th>العرض</th></tr>';
+      for (i = 0; i < d.rows.length; i++) h += '<tr><td>' + i + '</td><td>' + f1(d.rows[i].s) + '</td><td><b>' + f1(d.rows[i].w) + '</b></td></tr>';
+      h += '</table><p class="note">العرض = ٢π R sin φ ÷ عدد الشرائح. المسافة = R × φ.</p></div>';
+      finish(p, out, h, 'dmSvg', 'كورة / قبة\nD=' + f1(D) + ' شرائح=' + nG + ' غطاء=' + cap + '°\nطول الشريحة: ' + f1(d.length) + '\nأعرض نقطة: ' + f1(d.maxW) + '\nالوزن: ' + f2(w) + ' كجم');
+    }
+  });
+
+  // ===== 8. flange =====
+  defView({
+    id: 'fl', title: 'فلانشة / حلقة', icon: '<circle cx="40" cy="40" r="28" fill="url(#gH)"' + ST + '/><circle cx="40" cy="40" r="11" fill="var(--bg)"' + ST + '/><circle cx="40" cy="16" r="3" fill="var(--bg)"/><circle cx="64" cy="40" r="3" fill="var(--bg)"/><circle cx="40" cy="64" r="3" fill="var(--bg)"/><circle cx="16" cy="40" r="3" fill="var(--bg)"/>',
+    fields: [{ id: 'OD', label: 'القطر الخارجي', val: 200 }, { id: 'ID', label: 'القطر الداخلي', val: 60 }, { id: 'P', label: 'قطر دايرة الخرزق (PCD)', val: 150 }, { id: 'N', label: 'عدد الخرزق', opts: [[3, 3], [4, 4], [6, 6], [8, 8], [10, 10], [12, 12], [16, 16], [20, 20]], val: 8 }, { id: 'd', label: 'قطر الخرم', val: 18 }, THK],
+    diag: '<circle cx="150" cy="95" r="80" fill="#cfd8dc" stroke="#263238" stroke-width="2.5"/><circle cx="150" cy="95" r="26" fill="#0d2a4a" stroke="#263238" stroke-width="2.5"/><circle cx="150" cy="95" r="58" fill="none" stroke="#e8590c" stroke-dasharray="6 4"/><circle cx="150" cy="37" r="7" fill="#0d2a4a"/><circle cx="208" cy="95" r="7" fill="#0d2a4a"/><circle cx="150" cy="153" r="7" fill="#0d2a4a"/><circle cx="92" cy="95" r="7" fill="#0d2a4a"/>',
+    calc: function (p, out) {
+      var t = V(p, 'T'), OD = V(p, 'OD'), ID = V(p, 'ID'), P = V(p, 'P'), N = parseInt(VS(p, 'N'), 10), dd = V(p, 'd');
+      if (!(OD > 0) || !(ID >= 0) || !(P > 0) || !(dd > 0) || !(t >= 0)) { bad(out, 'راجع الأرقام.'); return; }
+      var f = S2.flange(OD, ID, P, N, dd);
+      if (!f.ok) { bad(out, 'الخرزق مش داخلة: لازم الخرم يبقى بين القطر الداخلي والخارجي، والخرم الواحد ما يلمسش اللي جنبه.'); return; }
+      var w = steelWeightKg(f.area, t), h = '', i;
+      h += '<div class="card"><h2>النتيجة</h2><div class="res">' + cell('المساحة', f1(f.area / 100), 'سم²') + cell('الوزن', f2(w), 'كجم', true) + cell('الزاوية بين الخرزق', f2(360 / N), 'درجة') + cell('المسافة بين خرمين (وتر)', f2(f.chord), 'مم', true) + '</div></div>';
+      var items = [{ t: 'c', cx: OD / 2, cy: OD / 2, r: OD / 2, fill: '#eef2f4' }, { t: 'c', cx: OD / 2, cy: OD / 2, r: ID / 2, fill: '#cfd8dc' }, { t: 'c', cx: OD / 2, cy: OD / 2, r: P / 2, stroke: '#e8590c', dash: 1, sw: 1 }];
+      f.holes.forEach(function (hh, k) { items.push({ t: 'c', cx: OD / 2 + hh.x, cy: OD / 2 - hh.y, r: dd / 2, fill: '#cfd8dc' }); items.push({ t: 'x', x: OD / 2 + hh.x * 0.8, y: OD / 2 - hh.y * 0.8, s: String(k + 1), k: 0.8 }); });
+      var d = drawItems(items, 'flSvg');
+      h += '<div class="card"><h2>الرسم (مقاس حقيقي)</h2>' + d.svg + btns(p) + '</div>';
+      h += '<div class="card"><h2>مكان الخرزق</h2><table><tr><th>#</th><th>الزاوية</th><th>س</th><th>ص</th></tr>';
+      for (i = 0; i < N; i++) h += '<tr><td>' + (i + 1) + '</td><td>' + f1(f.holes[i].deg) + '°</td><td>' + f1(f.holes[i].x) + '</td><td>' + f1(f.holes[i].y) + '</td></tr>';
+      h += '</table><p class="note">س وص من سنتر الفلانشة. الوتر = PCD × sin(180° ÷ N).</p></div>';
+      finish(p, out, h, 'flSvg', 'فلانشة\nخارجي=' + f1(OD) + ' داخلي=' + f1(ID) + ' PCD=' + f1(P) + ' خرزق=' + N + '×' + f1(dd) + '\nالوزن: ' + f2(w) + ' كجم');
+    }
+  });
+
+  // ===== 9. auger flight =====
+  defView({
+    id: 'au', title: 'فراشة أوجير', icon: '<path d="M14 62 Q28 52 40 56 Q54 60 66 48 M14 44 Q28 34 40 38 Q54 42 66 30 M14 26 Q28 16 40 20 Q54 24 66 12" fill="none" stroke="var(--o)" stroke-width="3" stroke-linecap="round"/>',
+    fields: [{ id: 'Do', label: 'Do القطر الخارجي للفراشة', val: 300 }, { id: 'Di', label: 'Di قطر العمود (الداخلي)', val: 80 }, { id: 'P', label: 'P الخطوة (مسافة اللفة)', val: 200 }, { id: 'N', label: 'عدد اللفات', val: 5 }, THK],
+    hint: 'الفراشة الحلزونية بتتفرد على شكل حلقة مفتوحة (قطاع). كل لفة قطعة. طريقة الحلقة التقريبية المعتادة في الورش.',
+    diag: '<path d="M60 160 Q150 120 240 140 M60 120 Q150 80 240 100 M60 80 Q150 40 240 60" fill="none" stroke="#263238" stroke-width="5" stroke-linecap="round"/><rect x="140" y="20" width="20" height="150" fill="#cfd8dc" stroke="#263238" stroke-width="2.5"/><text x="260" y="104" font-size="15" font-weight="700" fill="#e8590c">P</text>',
+    calc: function (p, out) {
+      var t = V(p, 'T'), Do = V(p, 'Do'), Di = V(p, 'Di'), P = V(p, 'P'), N = V(p, 'N');
+      if (!(Do > 0) || !(Di > 0) || !(P > 0) || !(N > 0) || !(t >= 0) || Di >= Do) { bad(out, 'راجع الأرقام: القطر الداخلي أصغر من الخارجي.'); return; }
+      var a = S2.auger(Do, Di, P), th = a.thetaDeg * Math.PI / 180, h = '', w = steelWeightKg(a.flatArea, t);
+      if (a.gapDeg < 0) { bad(out, 'الخطوة صغيرة بالنسبة للأقطار: الحلقة بتلف أكتر من لفة كاملة.'); return; }
+      h += '<div class="card"><h2>النتيجة (لفة واحدة)</h2><div class="res">' + cell('نصف قطر الحلقة الكبير', f1(a.ro), 'مم', true) + cell('نصف قطر الحلقة الصغير', f1(a.ri), 'مم', true) + cell('زاوية القطاع', f1(a.thetaDeg), 'درجة') + cell('الفتحة اللي هتتقص', f1(a.gapDeg), 'درجة') + cell('طول الحافة الخارجية', f1(a.Lo), 'مم') + cell('طول الحافة الداخلية', f1(a.Li), 'مم') + cell('وزن اللفة', f2(w), 'كجم') + cell('وزن ' + N + ' لفة', f2(w * N), 'كجم') + '</div></div>';
+      var out1 = arcPts(0, 0, a.ro, 0, th, 80), in1 = arcPts(0, 0, a.ri, 0, th, 80).reverse();
+      var d = drawItems([{ t: 'p', pts: out1.concat(in1), closed: true, fill: '#eef2f4' }], 'auSvg');
+      h += '<div class="card"><h2>رسم اللفة (مقاس حقيقي)</h2>' + d.svg + '<p class="note">قص حلقة قطرها الخارجي ' + f1(a.ro * 2) + ' والداخلي ' + f1(a.ri * 2) + ' مم، واقطع منها فتحة ' + f1(a.gapDeg) + '°، وبعدين شد الطرفين لحد ما يبقى الخطوة ' + f1(P) + ' مم. عرض الشريط ' + f1(a.W) + ' مم.</p>' + btns(p) + '</div>';
+      finish(p, out, h, 'auSvg', 'فراشة أوجير\nDo=' + f1(Do) + ' Di=' + f1(Di) + ' خطوة=' + f1(P) + '\nحلقة: ' + f1(a.ro * 2) + ' / ' + f1(a.ri * 2) + ' فتحة ' + f1(a.gapDeg) + '°\nوزن اللفة: ' + f2(w) + ' كجم');
+    }
+  });
+
+  // ---- home grid ----
+  var grid = document.querySelector('#v-home .grid');
+  Array.prototype.slice.call(grid.querySelectorAll('.tile.soon')).forEach(function (el) { el.remove(); });
+  Object.keys(DEF).forEach(function (k) { grid.appendChild(DEF[k].tile); });
+  var note = document.querySelector('#v-home > p.note'); if (note) note.textContent = 'كل الحسابات بالملي وبتشتغل من غير نت.';
+})();
+
 if ('serviceWorker' in navigator) {
   var hadCtl = !!navigator.serviceWorker.controller, reloaded = false;
   navigator.serviceWorker.addEventListener('controllerchange', function () { if (hadCtl && !reloaded) { reloaded = true; location.reload(); } });
