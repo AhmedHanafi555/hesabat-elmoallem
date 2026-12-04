@@ -1333,9 +1333,10 @@ var S3 = (function () {
     return { A: A, B: B, H: H, dx: dx, dy: dy, tris: tris.slice(0, 4), layout: lay.slice(0, 4), edges: edges, faceHeights: tris.slice(0, 4).map(function (T) { return nrm(cross(sub(T[1], T[0]), sub(T[2], T[0]))) / dist(T[0], T[1]); }), area: st.area - tri3(tris[4][0], tris[4][1], tris[4][2]), isoErr: st.isoErr };
   }
   // rectangle at z=0 (A x B centred) to circle (dia D) at z=H centre (dx,dy)
-  function rectToRound(A, B, D, H, dx, dy, m) {
+  function rectToRound(A, B, D, H, dx, dy, m, gam) {
+    var cg = Math.cos((gam || 0) * PI / 180), sg = Math.sin((gam || 0) * PI / 180);
     var C = [[A / 2, B / 2, 0], [-A / 2, B / 2, 0], [-A / 2, -B / 2, 0], [A / 2, -B / 2, 0]], r = D / 2, tris = [], k, j;
-    function Q(a) { return [dx + r * Math.cos(a), dy + r * Math.sin(a), H]; }
+    function Q(a) { return [dx + r * Math.cos(a) * cg, dy + r * Math.sin(a), H + r * Math.cos(a) * sg]; }
     // extreme points on axes: side +y at 90deg, -x at 180, -y at 270, +x at 0. corner k between side k-1 and k
     var ex = [Q(PI / 2), Q(PI), Q(1.5 * PI), Q(0)]; // sides: +y (C0-C1), -x (C1-C2), -y (C2-C3), +x (C3-C0)
     var startAng = [PI / 2, PI, 1.5 * PI, 2 * PI];
@@ -1529,6 +1530,328 @@ var S3 = (function () {
   return { ovalCone: ovalCone, coneCut: coneCut, pyramidCut: pyramidCut, pipeOnCone: pipeOnCone, bendFlat: bendFlat, box: box, arcFromChordRise: arcFromChordRise, sectorFromRA: sectorFromRA, divideCircle: divideCircle, ellipse: ellipse, ellipsePerim: ellipsePerim, ovalPipe: ovalPipe, polyPipe: polyPipe, polyFrustum: polyFrustum, unfoldTris: unfoldTris, triStats: triStats, apexPyramid: apexPyramid, rectToRound: rectToRound, roundToOval: roundToOval, rectElbow: rectElbow, rectOffset: rectOffset, rectBranch: rectBranch, polyArea: polyArea, coneSector: coneSector, funnel: funnel, frameMitre: frameMitre, frameRect: frameRect, mitreAny: mitreAny, stairsStraight: stairsStraight, spiral: spiral, sectionArea: sectionArea };
 })();
 if (typeof module !== 'undefined') module.exports = S3;
+
+// ===== shapes4: flat geometry, ring sector, coil, pipe on sphere (mm, deg) =====
+var S4 = (function () {
+  var PI = Math.PI, D2R = PI / 180, R2D = 180 / PI;
+  function fin(x) { return isFinite(x) && !isNaN(x); }
+  // triangle from three sides
+  function fromSides(a, b, c) {
+    if (!(a > 0 && b > 0 && c > 0) || a + b <= c || a + c <= b || b + c <= a) return { ok: false };
+    var A = Math.acos((b * b + c * c - a * a) / (2 * b * c)), B = Math.acos((a * a + c * c - b * b) / (2 * a * c)), C = PI - A - B;
+    var s = (a + b + c) / 2, area = Math.sqrt(s * (s - a) * (s - b) * (s - c));
+    return { ok: true, a: a, b: b, c: c, A: A * R2D, B: B * R2D, C: C * R2D, area: area, per: 2 * s, ha: 2 * area / a, hb: 2 * area / b, hc: 2 * area / c, rin: area / s, rout: a * b * c / (4 * area) };
+  }
+  // mode: sss (a,b,c) | sas (a,b,Cdeg) | asa (Adeg,Bdeg,c) | rt (hyp?no: leg a, leg b) | rh (hyp c, leg a)
+  function triangle(mode, x, y, z) {
+    if (mode === 'sss') return fromSides(x, y, z);
+    if (mode === 'sas') { if (!(x > 0 && y > 0 && z > 0 && z < 180)) return { ok: false }; var c = Math.sqrt(x * x + y * y - 2 * x * y * Math.cos(z * D2R)); return fromSides(x, y, c); }
+    if (mode === 'asa') { if (!(x > 0 && y > 0 && z > 0 && x + y < 180)) return { ok: false }; var Cc = 180 - x - y, a = z * Math.sin(x * D2R) / Math.sin(Cc * D2R), b = z * Math.sin(y * D2R) / Math.sin(Cc * D2R); return fromSides(a, b, z); }
+    if (mode === 'rt') { if (!(x > 0 && y > 0)) return { ok: false }; return fromSides(x, y, Math.hypot(x, y)); }
+    if (mode === 'rh') { if (!(x > 0 && y > 0 && y > x)) return { ok: false }; return fromSides(x, Math.sqrt(y * y - x * x), y); }
+    return { ok: false };
+  }
+  // regular polygon from side
+  function regPoly(n, side) {
+    if (!(n >= 3 && side > 0)) return { ok: false };
+    var th = PI / n, ap = side / (2 * Math.tan(th)), R = side / (2 * Math.sin(th));
+    return { ok: true, n: n, side: side, apothem: ap, across: 2 * ap, acrossCorners: 2 * R, R: R, area: n * side * ap / 2 * 1, per: n * side, interior: 180 - 360 / n };
+  }
+  // flat ring sector (washer segment, flange arc)
+  function ringSector(Ro, Ri, ang) {
+    if (!(Ro > Ri && Ri >= 0 && ang > 0 && ang <= 360)) return { ok: false };
+    var t = ang * D2R;
+    return { ok: true, area: t / 2 * (Ro * Ro - Ri * Ri), arcO: Ro * t, arcI: Ri * t, chordO: 2 * Ro * Math.sin(t / 2), chordI: 2 * Ri * Math.sin(t / 2), width: Ro - Ri };
+  }
+  // trapezoid (parallel sides a,b; height h)
+  function trapezoid(a, b, h) {
+    if (!(a > 0 && b > 0 && h > 0)) return { ok: false };
+    var d = Math.abs(a - b) / 2; // isosceles leg offset
+    return { ok: true, area: (a + b) / 2 * h, mid: (a + b) / 2, leg: Math.hypot(d, h), diag: Math.hypot((a + b) / 2, h), legAngle: Math.atan2(h, d) * R2D };
+  }
+  // coil / helix
+  function coil(D, p, n, d) {
+    if (!(D > 0 && p > 0 && n > 0 && d >= 0)) return { ok: false };
+    var turnLen = Math.sqrt(Math.pow(PI * D, 2) + p * p);
+    return { ok: true, turnLen: turnLen, total: turnLen * n, rise: p * n, angle: Math.atan2(p, PI * D) * R2D, vol: PI * d * d / 4 * turnLen * n };
+  }
+  // horizontal pipe (axis parallel to x, at offset y0,z0 from sphere centre) meeting a sphere of radius R
+  function pipeOnSphere(R, r, y0, z0, L, n) {
+    var ord = [], hole = [], i, hMax = -1e18, hMin = 1e18;
+    for (i = 0; i <= n; i++) {
+      var t = 2 * PI * i / n, y = y0 + r * Math.cos(t), z = z0 + r * Math.sin(t), q = R * R - y * y - z * z;
+      if (q <= 0) return { ok: false, why: 'out' };
+      var xs = Math.sqrt(q), h = L - xs; if (h <= 0) return { ok: false, why: 'short' };
+      hMax = Math.max(hMax, h); hMin = Math.min(hMin, h);
+      ord.push({ x: r * t, h: h });
+      var psi = Math.acos(xs / R);
+      hole.push({ x: r * t, arc: R * psi, az: Math.atan2(z, y) * R2D, xs: xs, y: y, z: z });
+    }
+    return { ok: true, width: 2 * PI * r, ord: ord, hole: hole, hMax: hMax, hMin: hMin };
+  }
+  // tapered / plain gored round elbow. D1 start dia, D2 end dia, alpha total bend (deg), R centre-line radius, N pieces (>=2), s1,s2 straights, m divisions around.
+  function taperElbow(D1, D2, alpha, R, N, s1, s2, m) {
+    if (!(D1 > 0 && D2 > 0 && alpha > 0 && alpha < 180 && R > 0 && N >= 2 && N <= 12 && s1 >= 0 && s2 >= 0 && m >= 8)) return { ok: false };
+    var k = N - 1, phi = alpha * D2R / k, T = R * Math.tan(phi / 2), i, j;
+    // centre-line polyline in the xy plane
+    var pts = [[0, 0]], dirs = [], hd = 0, x = 0, y = 0, lens = [s1 + T];
+    for (i = 1; i < k; i++) lens.push(2 * T);
+    lens.push(T + s2);
+    for (i = 0; i < N; i++) { dirs.push([Math.cos(hd), Math.sin(hd)]); x += dirs[i][0] * lens[i]; y += dirs[i][1] * lens[i]; pts.push([x, y]); hd += phi; }
+    var total = 0, cum = [0]; lens.forEach(function (l) { total += l; cum.push(total); });
+    var rad = function (pos) { return (D1 + (D2 - D1) * pos / total) / 2; };
+    function ring(c, d, rr, ell) { // circle radius rr perpendicular to d (ell=1) or ellipse in the plane with normal d, stretched by 'ell' along in-plane vector u
+      var u = [-d[1], d[0], 0], out = [];
+      for (var q = 0; q <= m; q++) { var t = 2 * PI * q / m, a = rr * ell * Math.cos(t), b = rr * Math.sin(t); out.push([c[0] + u[0] * a, c[1] + u[1] * a, b]); }
+      return out;
+    }
+    var rings = [ring([0, 0], dirs[0], rad(0), 1)];
+    for (j = 1; j < N; j++) {
+      var nrm = [dirs[j - 1][0] + dirs[j][0], dirs[j - 1][1] + dirs[j][1]], nl = Math.hypot(nrm[0], nrm[1]); nrm = [nrm[0] / nl, nrm[1] / nl];
+      rings.push(ring(pts[j], nrm, rad(cum[j]), 1 / Math.cos(phi / 2)));
+    }
+    rings.push(ring(pts[N], dirs[N - 1], rad(total), 1));
+    var pieces = [], area = 0;
+    for (i = 0; i < N; i++) { var U = S2.ringUnfold(rings[i].slice(0, m), rings[i + 1].slice(0, m)); pieces.push(U); area += U.area; }
+    return { ok: true, pieces: pieces, rings: rings, dirs: dirs, pts: pts, lens: lens, phi: phi * R2D, T: T, area: area, total: total, radAt: rad, cum: cum };
+  }
+  // conical (or cylindrical-ish) branch meeting a host that is a cylinder/cone along the x axis.
+  // host radius at x: R0 + k*x (k=tan(gamma)). Branch axis passes through P0=(px,e,0), direction d=(cos a,0,sin a), a = angle to host axis.
+  // Branch radius Rb at s=0 (axis point P0), Rt at s=L. Unfold of a cone is exact: point at slant l, branch angle t -> polar (l, t*sin(beta)).
+  function coneBranch(R0, gammaDeg, px, e, aDeg, Rb, Rt, L, n) {
+    var k = Math.tan(gammaDeg * D2R), a = aDeg * D2R;
+    if (!(R0 > 0 && Rb > 0 && Rt > 0 && L > 0 && aDeg >= 10 && aDeg <= 90 && n >= 8)) return { ok: false, why: 'num' };
+    var dR = Rt - Rb;
+    if (Math.abs(dR) < 1e-6 * L) return { ok: false, why: 'cyl' };
+    var d = [Math.cos(a), 0, Math.sin(a)], u = [0, 1, 0], v = [-Math.sin(a), 0, Math.cos(a)];
+    var sinB = Math.abs(dR) / Math.sqrt(L * L + dR * dR), cosB = L / Math.sqrt(L * L + dR * dR), sa = -Rb * L / dR;
+    var P0 = [px, e, 0], pts3 = [], poly = [], i, minS = 1e18, maxS = -1e18, lens = [];
+    for (i = 0; i <= n; i++) {
+      var t = 2 * PI * i / n, ct = Math.cos(t), st = Math.sin(t);
+      // coordinates linear in s: C(s)=P0+s*d+(Rb+dR*s/L)*(ct*u+st*v)
+      var rad0 = [ct * u[0] + st * v[0], ct * u[1] + st * v[1], ct * u[2] + st * v[2]];
+      var c0 = [P0[0] + Rb * rad0[0], P0[1] + Rb * rad0[1], P0[2] + Rb * rad0[2]], c1 = [d[0] + dR / L * rad0[0], d[1] + dR / L * rad0[1], d[2] + dR / L * rad0[2]];
+      // F(s)= y^2+z^2-(R0+k x)^2
+      var X0 = R0 + k * c0[0], X1 = k * c1[0];
+      var A2 = c1[1] * c1[1] + c1[2] * c1[2] - X1 * X1, B2 = 2 * (c0[1] * c1[1] + c0[2] * c1[2] - X0 * X1), C2 = c0[1] * c0[1] + c0[2] * c0[2] - X0 * X0, s;
+      if (Math.abs(A2) < 1e-14) { if (Math.abs(B2) < 1e-14) return { ok: false, why: 'none' }; s = -C2 / B2; }
+      else { var disc = B2 * B2 - 4 * A2 * C2; if (disc < 0) return { ok: false, why: 'miss' }; var r1 = (-B2 + Math.sqrt(disc)) / (2 * A2), r2 = (-B2 - Math.sqrt(disc)) / (2 * A2); s = Math.max(r1, r2); }
+      if (!(s < L - 1e-9)) return { ok: false, why: 'short' };
+      var P = [c0[0] + s * c1[0], c0[1] + s * c1[1], c0[2] + s * c1[2]];
+      pts3.push(P); minS = Math.min(minS, s); maxS = Math.max(maxS, s);
+      var l = Math.abs(s - sa) / cosB; lens.push(l);
+    }
+    var lTop = Math.abs(L - sa) / cosB, th0 = PI * sinB, bottom = [], top = [];
+    for (i = 0; i <= n; i++) { var th = 2 * PI * i / n * sinB - th0; bottom.push([lens[i] * Math.cos(th), lens[i] * Math.sin(th)]); top.push([lTop * Math.cos(th), lTop * Math.sin(th)]); }
+    var hole = pts3.map(function (P, j) { var rho = Math.hypot(P[1], P[2]); return { x: P[0], arc: rho * Math.atan2(P[2], P[1]), P: P }; });
+    var gmin = Math.min.apply(null, lens.map(function (l) { return Math.abs(lTop - l); })), gmax = Math.max.apply(null, lens.map(function (l) { return Math.abs(lTop - l); }));
+    return { ok: true, bottom: bottom, top: top, lens: lens, lTop: lTop, sinB: sinB, thTotal: 2 * PI * sinB * R2D, pts3: pts3, hole: hole, gmin: gmin, gmax: gmax, apexS: sa, Rb: Rb, Rt: Rt, L: L, d: d, P0: P0 };
+  }
+  return { triangle: triangle, regPoly: regPoly, ringSector: ringSector, trapezoid: trapezoid, coil: coil, coneBranch: coneBranch, taperElbow: taperElbow, pipeOnSphere: pipeOnSphere };
+})();
+if (typeof module !== 'undefined') module.exports = S4;
+
+// ===== shapes5: tanks, heads, roof, gutter, corrugated, bends (mm) =====
+var S5 = (function () {
+  var PI = Math.PI, D2R = PI / 180;
+  // D-shaped pipe: semicircle radius r plus straight flat width 2r... generic: flat width w, rounded ends radius r each (stadium) handled by ovalPipe; D = half-round + rectangle
+  function dPipe(w, h) { // flat side width w (diameter of the half round), total height h >= w/2
+    var r = w / 2, side = h - r; if (!(w > 0 && side >= 0)) return { ok: false };
+    return { ok: true, perim: PI * r + w + 2 * side, arc: PI * r, side: side, area: PI * r * r / 2 + w * side };
+  }
+  // 2:1 (or any a:b) ellipsoidal head: semi-axis a (radius), depth b, straight flange f
+  function ellipsoidHead(D, b, f) {
+    var a = D / 2; if (!(a > 0 && b > 0 && f >= 0)) return { ok: false };
+    var A; // cap surface only (no base disc)
+    if (Math.abs(b - a) < 1e-9 * a) A = 2 * PI * a * a;
+    else if (b < a) { var e = Math.sqrt(1 - b * b / (a * a)); A = PI * a * a + PI * b * b / (2 * e) * Math.log((1 + e) / (1 - e)); }
+    else { var e2 = Math.sqrt(1 - a * a / (b * b)); A = PI * a * a + PI * a * b / e2 * Math.asin(e2); } // prolate half
+    var tot = A + PI * D * f;
+    return { ok: true, area: A, total: tot, blank: Math.sqrt(4 * tot / PI), vol: 2 / 3 * PI * a * a * b };
+  }
+  // torus gores: ring of tube radius r around ring radius R, N segments (gored). full ring if ang=360.
+  function torus(R, r, N) {
+    if (!(R > r && r > 0 && N >= 3)) return { ok: false };
+    var phi = 2 * PI / N, T = R * Math.tan(phi / 2), heel = 2 * (R + r) * Math.tan(phi / 2), throat = 2 * (R - r) * Math.tan(phi / 2);
+    return { ok: true, phi: phi / D2R, heel: heel, throat: throat, mid: 2 * T, area: 4 * PI * PI * R * r, vol: 2 * PI * PI * R * r * r, width: 2 * PI * r };
+  }
+  // tank volumes
+  function horizCyl(D, L, h) { // partially filled horizontal cylinder, depth h
+    var r = D / 2; if (!(r > 0 && L > 0 && h >= 0 && h <= D)) return { ok: false };
+    var seg = r * r * Math.acos((r - h) / r) - (r - h) * Math.sqrt(2 * r * h - h * h);
+    return { ok: true, vol: seg * L, full: PI * r * r * L, frac: seg / (PI * r * r) };
+  }
+  function sphereVol(D) { return PI * D * D * D / 6; }
+  function coneVol(D1, D2, H) { return PI * H / 12 * (D1 * D1 + D1 * D2 + D2 * D2); }
+  // roof / rafter: rise, run (half-span). returns pitch deg, rafter length
+  function roof(span, rise, overhang, pitchOverrideDeg) {
+    var run = span / 2, pitch = pitchOverrideDeg > 0 ? pitchOverrideDeg * D2R : Math.atan2(rise, run);
+    if (!(span > 0)) return { ok: false };
+    var rs = pitchOverrideDeg > 0 ? run * Math.tan(pitch) : rise, rafter = Math.hypot(run, rs), ov = overhang / Math.cos(pitch);
+    return { ok: true, pitchDeg: pitch / D2R, rise: rs, rafter: rafter, total: rafter + ov, hip: Math.hypot(rafter, run), plumbCut: 90 - pitch / D2R, slopeFactor: 1 / Math.cos(pitch) };
+  }
+  // half-round gutter: radius r, flange f each side, length L -> blank width
+  function gutter(r, f, L) { if (!(r > 0 && f >= 0 && L > 0)) return { ok: false }; return { ok: true, width: PI * r + 2 * f, area: (PI * r + 2 * f) * L, cap: PI * r * r / 2 }; }
+  // corrugated sheet: sine wave amplitude A (peak to peak = 2A), pitch p, width W covered -> developed length per metre
+  function corrugated(A, p, W) {
+    if (!(A > 0 && p > 0 && W > 0)) return { ok: false };
+    var n = 20000, s = 0, i, k = 2 * PI / p;
+    for (i = 0; i < n; i++) { var x0 = W * i / n, x1 = W * (i + 1) / n; s += Math.hypot(x1 - x0, A * (Math.sin(k * x1) - Math.sin(k * x0))); }
+    return { ok: true, dev: s, factor: s / W, waves: W / p };
+  }
+  // pipe/section bend on radius: centre-line length for angle, plus tangents; developed length
+  function bendRadius(R, angDeg, t1, t2) {
+    if (!(R > 0 && angDeg > 0 && angDeg <= 180)) return { ok: false };
+    var th = angDeg * D2R, arc = R * th, tangent = R * Math.tan(th / 2);
+    return { ok: true, arc: arc, total: arc + t1 + t2, tangent: tangent, outerArc: 0, chord: 2 * R * Math.sin(th / 2), sagitta: R * (1 - Math.cos(th / 2)) };
+  }
+  // angle-iron bend: flange notch for a bend of angle a (deg) turned toward flange: V notch angle = a, depth = flange height
+  function angleNotch(leg, a) {
+    if (!(leg > 0 && a > 0 && a < 180)) return { ok: false };
+    var th = a * D2R; return { ok: true, notchWidth: 2 * leg * Math.tan(th / 2), notchAngle: a, depth: leg };
+  }
+  // gusset: right-triangle plate legs a,b with corner cut c (45 deg chamfer) -> area and hypotenuse
+  function gusset(a, b, c) {
+    if (!(a > 0 && b > 0 && c >= 0 && c < Math.min(a, b))) return { ok: false };
+    var hyp = Math.hypot(a, b), area = a * b / 2 - c * c / 2; return { ok: true, hyp: hyp, area: area, angA: Math.atan2(a, b) / D2R };
+  }
+  // gores of an ellipsoidal (or spherical) head: radius a=D/2, depth b, N gores, m points along the meridian. width(s) = 2*pi*rho/N, s = meridian arc length
+  function ellipsoidGores(D, b, N, m) {
+    var a = D / 2; if (!(a > 0 && b > 0 && N >= 3 && m >= 4)) return { ok: false };
+    var pts = [], s = 0, prev = null, i;
+    for (i = 0; i <= m; i++) { var t = (PI / 2) * i / m, rho = a * Math.sin(t), z = b * Math.cos(t); if (prev) s += Math.hypot(rho - prev[0], z - prev[1]); pts.push({ s: s, w: 2 * PI * rho / N, rho: rho, z: z }); prev = [rho, z]; }
+    var area = 0; for (i = 0; i < m; i++) area += (pts[i].w + pts[i + 1].w) / 2 * (pts[i + 1].s - pts[i].s);
+    return { ok: true, pts: pts, length: s, maxW: pts[m].w, areaOne: area, areaAll: area * N };
+  }
+  // vertical round hole/pipe of radius r, axis offset e from a cone's axis (cone base radius R, height H). returns 3D points and unfold polar points
+  function coneHole(R, H, r, e, n) {
+    if (!(R > 0 && H > 0 && r > 0 && n >= 8)) return { ok: false };
+    var Sl = Math.sqrt(R * R + H * H), pts = [], i;
+    for (i = 0; i <= n; i++) {
+      var t = 2 * PI * i / n, x = e + r * Math.cos(t), y = r * Math.sin(t), rho = Math.hypot(x, y);
+      if (rho >= R || rho <= 1e-9) return { ok: false, why: 'out' };
+      var z = H * (1 - rho / R), l = rho / R * Sl, phi = Math.atan2(y, x) * R / Sl;
+      pts.push({ P: [x, y, z], l: l, ang: phi, polar: [l * Math.cos(phi), l * Math.sin(phi)] });
+    }
+    if (e - r <= 0 && e + r >= 0 && Math.abs(e) < r) return { ok: false, why: 'apex' };
+    return { ok: true, pts: pts, Sl: Sl, sector: 2 * PI * R / Sl / D2R };
+  }
+  return { dPipe: dPipe, ellipsoidGores: ellipsoidGores, coneHole: coneHole, ellipsoidHead: ellipsoidHead, torus: torus, horizCyl: horizCyl, sphereVol: sphereVol, coneVol: coneVol, roof: roof, gutter: gutter, corrugated: corrugated, bendRadius: bendRadius, angleNotch: angleNotch, gusset: gusset };
+})();
+if (typeof module !== 'undefined') module.exports = S5;
+
+// ===== shapes6: ring transitions (oval-rect, twisted, tapered elbow), saddle, vane elbow, helical chute, winder =====
+var S6 = (function () {
+  var PI = Math.PI, D2R = PI / 180;
+  var _S2 = (typeof S2 !== 'undefined') ? S2 : require('./shapes2.js');
+  function dist(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1], (a[2] || 0) - (b[2] || 0)); }
+  // rectangle A x B centred at (cx,cy), m points per side, counter clockwise, first point = corner (+,+)
+  function rectRing(A, B, m, cx, cy, z) {
+    var c = [[A / 2, B / 2], [-A / 2, B / 2], [-A / 2, -B / 2], [A / 2, -B / 2]], out = [], k, j;
+    for (k = 0; k < 4; k++) { var p = c[k], q = c[(k + 1) % 4]; for (j = 0; j < m; j++) out.push([cx + p[0] + (q[0] - p[0]) * j / m, cy + p[1] + (q[1] - p[1]) * j / m, z]); }
+    return out;
+  }
+  function checkRing(res) { // every unfolded edge must equal its 3D length; area of unfolded triangles equals 3D area
+    var n = res.n, i, j, err = 0, d2 = function (p, q) { return Math.hypot(p[0] - q[0], p[1] - q[1]); }, area = 0;
+    for (i = 0; i < n; i++) {
+      j = i + 1;
+      err = Math.max(err, Math.abs(d2(res.FB[i], res.FT[i]) - res.gen[i]), Math.abs(d2(res.FB[i], res.FB[j]) - res.bch[i]), Math.abs(d2(res.FT[i], res.FT[j]) - res.tch[i]), Math.abs(d2(res.FB[j], res.FT[i]) - res.dia[i]), Math.abs(d2(res.FB[j], res.FT[j]) - res.gen[(i + 1) % n]));
+      var a = res.FB[i], b = res.FB[j], c = res.FT[i], d = res.FT[j];
+      area += Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / 2 + Math.abs((b[0] - d[0]) * (c[1] - d[1]) - (b[1] - d[1]) * (c[0] - d[0])) / 2;
+    }
+    res.unfoldErr = err; res.unfoldArea = area; return res;
+  }
+  function planarity(B, T) { // max distance of 4th point from plane of 3 others, for each quad (B[i],B[j],T[j],T[i])
+    var n = B.length, mx = 0, i;
+    for (i = 0; i < n; i++) {
+      var j = (i + 1) % n, p0 = B[i], p1 = B[j], p2 = T[j], p3 = T[i];
+      var u = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]], v = [p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]], w = [p3[0] - p0[0], p3[1] - p0[1], p3[2] - p0[2]];
+      var c = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], cl = Math.hypot(c[0], c[1], c[2]) || 1;
+      mx = Math.max(mx, Math.abs((c[0] * w[0] + c[1] * w[1] + c[2] * w[2]) / cl));
+    }
+    return mx;
+  }
+  function finishRing(B, T) { var r = _S2.ringUnfold(B, T); checkRing(r); r.planar = planarity(B, T); return r; }
+  // rectangle A x B (bottom, z=0) to ellipse with full axes Da (x) and Db (y), top at height H, centre offset dx. radial correspondence. n multiple of 4.
+  function ovalRect(A, B, Da, Db, H, dx, n) {
+    if (!(A > 0 && B > 0 && Da > 0 && Db > 0 && H > 0) || n < 8 || n % 4) return { ok: false };
+    var m = n / 4, Br = rectRing(A, B, m, 0, 0, 0), T = [], a = Da / 2, b = Db / 2;
+    Br.forEach(function (p) { var f = Math.atan2(p[1], p[0]), r = a * b / Math.hypot(b * Math.cos(f), a * Math.sin(f)); T.push([dx + r * Math.cos(f), r * Math.sin(f), H]); });
+    var r = finishRing(Br, T); r.ok = true; return r;
+  }
+  // rectangle A1 x B1 (z=0) to rectangle A2 x B2 at height H rotated psi degrees about the vertical axis (corner to corner correspondence). n multiple of 4.
+  function twisted(A1, B1, A2, B2, H, psi, n) {
+    if (!(A1 > 0 && B1 > 0 && A2 > 0 && B2 > 0 && H > 0) || n < 4 || n % 4) return { ok: false };
+    var m = n / 4, Br = rectRing(A1, B1, m, 0, 0, 0), Tr = rectRing(A2, B2, m, 0, 0, H), c = Math.cos(psi * D2R), s = Math.sin(psi * D2R);
+    var T = Tr.map(function (p) { return [p[0] * c - p[1] * s, p[0] * s + p[1] * c, H]; });
+    var r = finishRing(Br, T); r.ok = true; return r;
+  }
+  // tapered rectangular elbow: bottom rect A1 x B1 at z=0, top rect A2 x B2 whose plane is turned gamma degrees about y, centre (X,0,H). corners only (4+4), triangulated.
+  function taperElbow(A1, B1, A2, B2, H, X, gamma) {
+    var g = gamma * D2R, e1 = [Math.cos(g), 0, Math.sin(g)];
+    if (!(A1 > 0 && B1 > 0 && A2 > 0 && B2 > 0 && H > 0) || gamma < 0 || gamma > 60) return { ok: false };
+    var cs = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
+    var B = cs.map(function (c) { return [c[0] * A1 / 2, c[1] * B1 / 2, 0]; });
+    var T = cs.map(function (c) { return [X + c[0] * A2 / 2 * e1[0], c[1] * B2 / 2, H + c[0] * A2 / 2 * e1[2]]; });
+    var zmin = Math.min.apply(null, T.map(function (p) { return p[2]; }));
+    if (!(zmin > 1e-6)) return { ok: false, why: 'low' };
+    var r = finishRing(B, T); r.ok = true; r.zmin = zmin; return r;
+  }
+  // numeric area of the ruled surface joining two rings (3D) by fine bilinear integration (independent check of the triangle sum)
+  function ruledArea(Bfun, Tfun, N, M) {
+    var area = 0, i, k;
+    for (i = 0; i < N; i++) {
+      var u0 = i / N, u1 = (i + 1) / N;
+      for (k = 0; k < M; k++) {
+        var v0 = k / M, v1 = (k + 1) / M;
+        var P = function (u, v) { var b = Bfun(u), t = Tfun(u); return [b[0] + (t[0] - b[0]) * v, b[1] + (t[1] - b[1]) * v, b[2] + (t[2] - b[2]) * v]; };
+        var p00 = P(u0, v0), p10 = P(u1, v0), p01 = P(u0, v1), p11 = P(u1, v1);
+        area += tri(p00, p10, p01) + tri(p10, p11, p01);
+      }
+    }
+    return area;
+  }
+  function tri(a, b, c) { var u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]; return Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2; }
+
+  // rectangular branch (a along the run axis, b across) set on a round main pipe of radius R, branch axis meets the pipe axis, top plane at height L above the pipe axis
+  function saddle(R, a, b, L, m) {
+    if (!(R > 0 && a > 0 && b > 0 && b < 2 * R && L > R && m >= 4)) return { ok: false };
+    var h0 = L - Math.sqrt(R * R - b * b / 4), i, prof = [], arcAcross = 2 * R * Math.asin(b / (2 * R));
+    for (i = 0; i <= m; i++) { var y = -b / 2 + b * i / m; prof.push({ y: y, u: y + b / 2, h: L - Math.sqrt(R * R - y * y), arc: R * Math.asin(y / R) }); }
+    var area = 2 * a * h0, F = function (y) { return (y * Math.sqrt(R * R - y * y) + R * R * Math.asin(y / R)) / 2; };
+    area += 2 * (L * b - (F(b / 2) - F(-b / 2)));
+    return { ok: true, h0: h0, hMax: h0, hMin: L - R, perim: 2 * (a + b), prof: prof, holeW: a, holeArc: arcAcross, area: area };
+  }
+  // square/rect elbow of inner radius Ri, duct width W (in the bend plane), depth D, N vanes of 90 deg with equal spacing, tail t each end
+  function vaneElbow(W, D, Ri, N, tail, ang) {
+    if (!(W > 0 && D > 0 && Ri >= 0 && N >= 0 && tail >= 0 && ang > 0 && ang <= 180)) return { ok: false };
+    var th = ang * D2R, vanes = [], k;
+    for (k = 1; k <= N; k++) { var r = Ri + k * W / (N + 1); vanes.push({ k: k, r: r, arc: r * th, blank: r * th + 2 * tail }); }
+    return { ok: true, vanes: vanes, gap: W / (N + 1), throat: Ri * th, heel: (Ri + W) * th, Ro: Ri + W, cheekArea: th / 2 * ((Ri + W) * (Ri + W) - Ri * Ri), th: th };
+  }
+  // helical chute: outer D, inner (core) d, pitch p, turns n, side wall height hw (outer wall) 
+  function chute(Do, Di, p, n, hw) {
+    if (!(Do > Di && Di >= 0 && p > 0 && n > 0 && hw >= 0)) return { ok: false };
+    var fl = _S2.auger(Do, Di, p), Lw = Math.hypot(PI * Do, p), th = Math.atan2(p, PI * Do), Lwi = Math.hypot(PI * Di, p);
+    return { ok: true, flight: fl, wallLen: Lw, wallAngleDeg: th / D2R, wallArea: PI * Do * hw, wallPerpW: hw * Math.cos(th), wallTotalLen: Lw * n, height: p * n, innerLen: Lwi, slopeMeanDeg: Math.atan2(p, PI * (Do + Di) / 2) / D2R, run: Lw * n };
+  }
+  // winder stairs: 90 degree turn in a W x W square, N treads fanning from the inner corner (0,0), equal angles
+  function winder(W, N, rise, walk) {
+    if (!(W > 0 && N >= 2 && rise > 0)) return { ok: false };
+    var treads = [], k, hit = function (t) { var tn = Math.tan(t); return (t <= PI / 4 + 1e-12) ? [W, W * tn] : [W / tn, W]; };
+    for (k = 0; k < N; k++) {
+      var t0 = PI / 2 * k / N, t1 = PI / 2 * (k + 1) / N, pts = [[0, 0], hit(t0)];
+      if (t0 < PI / 4 - 1e-12 && t1 > PI / 4 + 1e-12) pts.push([W, W]);
+      pts.push(hit(t1));
+      var ar = 0, i; for (i = 0; i < pts.length; i++) { var q = pts[(i + 1) % pts.length]; ar += pts[i][0] * q[1] - q[0] * pts[i][1]; }
+      var rw = walk > 0 ? walk : W / 2;
+      treads.push({ k: k + 1, pts: pts, area: Math.abs(ar) / 2, angDeg: (t1 - t0) / D2R, goingWalk: 2 * rw * Math.sin((t1 - t0) / 2), outer: dist(hit(t0), hit(t1)), z: rise * (k + 1) });
+    }
+    return { ok: true, treads: treads, total: treads.reduce(function (s, t) { return s + t.area; }, 0), rise: rise };
+  }
+  return { rectRing: rectRing, ovalRect: ovalRect, twisted: twisted, taperElbow: taperElbow, ruledArea: ruledArea, saddle: saddle, vaneElbow: vaneElbow, chute: chute, winder: winder };
+})();
+if (typeof module !== 'undefined') module.exports = S6;
 
 // ===== batch 2 screens (cylinder, tee at angle, Y, rectangle transition, tilted round, dished head, dome, flange, auger) =====
 (function () {
@@ -1967,14 +2290,15 @@ if (typeof module !== 'undefined') module.exports = S3;
 
   // 5 round / oval / rect transitions
   simple({ id: 'ro', title: 'دائرة / بيضاوي / مستطيل', icon: '<ellipse cx="40" cy="22" rx="22" ry="8" fill="url(#gT)"' + ST + '/><path d="M18 22 L10 58 L70 58 L62 22 Z" fill="url(#gH)"' + ST + '/>',
-    fields: [{ id: 'K', label: 'النوع', opts: [['rr', 'مستطيل (تحت) لدايرة (فوق)'], ['ro', 'دايرة (تحت) لبيضاوي (فوق)']], val: 'rr', full: true }, { id: 'a', label: 'تحت: العرض (أو القطر)', val: 400 }, { id: 'b', label: 'تحت: العمق (للمستطيل)', val: 300 }, { id: 'c', label: 'فوق: القطر (أو القطر الكبير للبيضاوي)', val: 200 }, { id: 'd', label: 'فوق: القطر الصغير (للبيضاوي)', val: 120 }, { id: 'H', label: 'H الارتفاع', val: 250 }, { id: 'X', label: 'إزاحة القمة (عرض)', val: 0 }, { id: 'Y', label: 'إزاحة القمة (عمق)', val: 0 }, { id: 'n', label: 'دقة القسمات', opts: [[6, 6], [8, 8], [12, 12], [16, 16]], val: 8 }, THK],
+    fields: [{ id: 'K', label: 'النوع', opts: [['rr', 'مستطيل (تحت) لدايرة (فوق)'], ['ro', 'دايرة (تحت) لبيضاوي (فوق)']], val: 'rr', full: true }, { id: 'a', label: 'تحت: العرض (أو القطر)', val: 400 }, { id: 'b', label: 'تحت: العمق (للمستطيل)', val: 300 }, { id: 'c', label: 'فوق: القطر (أو القطر الكبير للبيضاوي)', val: 200 }, { id: 'd', label: 'فوق: القطر الصغير (للبيضاوي)', val: 120 }, { id: 'H', label: 'H الارتفاع', val: 250 }, { id: 'X', label: 'إزاحة القمة (عرض)', val: 0 }, { id: 'Y', label: 'إزاحة القمة (عمق)', val: 0 }, { id: 'G', label: 'ميل القمة (درجة، ٠ = أفقية) للمستطيل لدايرة', val: 0 }, { id: 'n', label: 'دقة القسمات', opts: [[6, 6], [8, 8], [12, 12], [16, 16]], val: 8 }, THK],
     hint: 'مستطيل لدايرة: مثلثات مستوية على الأضلاع ومخاريط عند الأركان. دايرة لبيضاوي: بالتثليث.',
     calc: function (p, out) {
       var k = VS(p, 'K'), a = V(p, 'a'), b = V(p, 'b'), c = V(p, 'c'), dd = V(p, 'd'), H = V(p, 'H'), X = V(p, 'X'), Y = V(p, 'Y'), n = parseInt(VS(p, 'n'), 10), t = V(p, 'T'), h = '';
       if (!(a > 0 && c > 0 && H > 0 && t >= 0) || isNaN(X) || isNaN(Y)) { bad(out, 'راجع الأرقام.'); return; }
       if (k === 'rr') {
         if (!(b > 0)) { bad(out, 'راجع العمق.'); return; }
-        var r = S3.rectToRound(a, b, c, H, X, Y, n), w = steelWeightKg(r.area, t);
+        var G = V(p, 'G'); if (isNaN(G) || G < 0 || G > 60) { bad(out, 'الميل من ٠ لـ ٦٠.'); return; }
+        var r = S3.rectToRound(a, b, c, H, X, Y, n, G), w = steelWeightKg(r.area, t);
         h += res([['المساحة', f1(r.area / 100), 'سم²'], ['الوزن', f2(w), 'كجم'], ['عدد المثلثات', String(r.tris.length), '']]);
         h += triLayout(r.layout, p, true, 'مثلثات مفرودة بالترتيب حوالين.');
         h += card('أضلاع كل مثلث', tbl(['#', 'ضلع ١', 'ضلع ٢', 'ضلع ٣'], r.tris.map(function (T, i) { return [i + 1, f1(dist3(T[0], T[1])), f1(dist3(T[1], T[2])), f1(dist3(T[0], T[2]))]; })));
@@ -2262,6 +2586,451 @@ if (typeof module !== 'undefined') module.exports = S3;
     diag: P('M20 30 L280 30 L280 45 L20 45 Z', '#eceff1') + P('M20 45 L280 45 L195 145 L105 145 Z') + P('M105 145 L195 145 L195 168 L105 168 Z', '#eceff1') + T(150, 24, 'A1 × B1') + T(150, 186, 'A2 × B2') + T(262, 110, 'H', 'start'), calc: fn });
   document.querySelector('#v-home .grid').appendChild(U.DEF.hp.tile);
   Object.keys(M).forEach(function (id) { var el = document.getElementById(id + 'Diag'); if (el) el.innerHTML = M[id]; else console.log('no diag el ' + id); });
+})();
+
+// ===== batch 4 screens: flat geometry, pipe on sphere =====
+(function () {
+  var U = UI2, V = U.V, VS = U.VS, THK = U.THK, ST = U.ST, bad = U.bad, btns = U.btns, finish = U.finish, drawItems = U.drawItems;
+  function P(d, f) { return '<path d="' + d + '" fill="' + (f || '#cfd8dc') + '" stroke="#263238" stroke-width="2.5" stroke-linejoin="round"/>'; }
+  function T(x, y, s, a) { return '<text x="' + x + '" y="' + y + '" text-anchor="' + (a || 'middle') + '" font-size="15" font-weight="700" fill="#e8590c">' + s + '</text>'; }
+  function res(cells) { return '<div class="card"><h2>النتيجة</h2><div class="res">' + cells.map(function (c) { return cell(c[0], c[1], c[2] || '', c[3]); }).join('') + '</div></div>'; }
+  function card(t, b) { return '<div class="card"><h2>' + t + '</h2>' + b + '</div>'; }
+  function tbl(head, rows) { return '<table><tr>' + head.map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr>' + rows.map(function (r) { return '<tr>' + r.map(function (v) { return '<td>' + v + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>'; }
+  function simple(o) { U.defView(o); document.querySelector('#v-home .grid').appendChild(U.DEF[o.id].tile); }
+
+  simple({ id: 'gm', title: 'هندسة مسطحة (مثلث / مضلع / حلقة)', icon: '<path d="M10 62 L70 62 L28 16 Z" fill="url(#gH)"' + ST + '/>',
+    fields: [{ id: 'K', label: 'النوع', opts: [['sss', 'مثلث: ٣ أضلاع'], ['sas', 'مثلث: ضلعين والزاوية بينهم'], ['asa', 'مثلث: زاويتين والضلع بينهم'], ['rt', 'مثلث قائم: ضلعي القائمة'], ['rh', 'مثلث قائم: ضلع ووتر'], ['pg', 'مضلع منتظم (من الضلع)'], ['rs', 'قطاع حلقة / وردة'], ['tz', 'شبه منحرف'], ['cl', 'لولب / سلك ملفوف']], val: 'sss', full: true },
+      { id: 'a', label: 'أ (ضلع a / عدد الأضلاع / نصف القطر الكبير / القاعدة الكبرى / القطر D)', val: 3 }, { id: 'b', label: 'ب (ضلع b / الضلع / نصف القطر الصغير / القاعدة الصغرى / الخطوة)', val: 4 }, { id: 'c', label: 'ج (ضلع c أو الزاوية بالدرجة / الارتفاع / عدد اللفات)', val: 5 }],
+    hint: 'الحقول بتتغير معناها حسب النوع. مثلث: ٣ أضلاع (أ ب ج). ضلعين وزاوية: أ ب والزاوية في ج. زاويتين: أ ب (زوايا) والضلع في ج. مضلع: أ=عدد الأضلاع ب=الضلع. حلقة: أ=الكبير ب=الصغير ج=الزاوية. شبه منحرف: أ ب قاعدتين ج ارتفاع. لولب: أ=قطر اللف ب=الخطوة ج=اللفات.',
+    diag: P('M40 160 L260 160 L110 30 Z') + T(150, 180, 'c') + T(60, 90, 'b') + T(200, 85, 'a') + T(120, 55, 'A') + T(50, 152, 'B') + T(235, 152, 'C'),
+    calc: function (p, out) {
+      var k = VS(p, 'K'), a = V(p, 'a'), b = V(p, 'b'), c = V(p, 'c'), h = '';
+      if (isNaN(a) || isNaN(b) || isNaN(c)) { bad(out, 'راجع الأرقام.'); return; }
+      if (k === 'pg') {
+        var q = S4.regPoly(Math.round(a), b); if (!q.ok) { bad(out, 'الأضلاع ٣ أو أكتر والضلع أكبر من صفر.'); return; }
+        show(out, res([['العرض بين الأوجه', f2(q.across), 'مم', true], ['العرض بين الأركان', f2(q.acrossCorners), 'مم', true], ['نصف القطر المحيط', f2(q.R), 'مم'], ['الزاوية الداخلية', f2(q.interior), 'درجة'], ['المحيط', f2(q.per), 'مم'], ['المساحة', f1(q.area / 100), 'سم²']]));
+      } else if (k === 'rs') {
+        var r = S4.ringSector(a, b, c); if (!r.ok) { bad(out, 'الكبير أكبر من الصغير والزاوية بين ١ و ٣٦٠.'); return; }
+        var t = c * Math.PI / 180, pts = U.arcPts(0, 0, a, 0, t, 60).concat(b > 0 ? U.arcPts(0, 0, b, 0, t, 60).reverse() : [[0, 0]]), d = drawItems([{ t: 'p', pts: pts, closed: true, fill: '#eef2f4' }], 'gmSvg');
+        h = res([['المساحة', f1(r.area / 100), 'سم²', true], ['قوس خارجي', f1(r.arcO), 'مم', true], ['قوس داخلي', f1(r.arcI), 'مم'], ['وتر خارجي', f1(r.chordO), 'مم'], ['وتر داخلي', f1(r.chordI), 'مم'], ['العرض', f1(r.width), 'مم']]);
+        h += card('الشكل (مقاس حقيقي)', d.svg + btns(p));
+        finish(p, out, h, 'gmSvg', 'قطاع حلقة\nR=' + f1(a) + ' r=' + f1(b) + ' زاوية ' + f1(c) + '\nقوس ' + f1(r.arcO) + '/' + f1(r.arcI));
+      } else if (k === 'tz') {
+        var z = S4.trapezoid(a, b, c); if (!z.ok) { bad(out, 'راجع الأرقام.'); return; }
+        show(out, res([['المساحة', f1(z.area / 100), 'سم²', true], ['الضلع المائل (متساوي الساقين)', f2(z.leg), 'مم', true], ['الخط الأوسط', f2(z.mid), 'مم'], ['القُطر', f2(z.diag), 'مم']]));
+      } else if (k === 'cl') {
+        var q2 = S4.coil(a, b, c, 0); if (!q2.ok) { bad(out, 'راجع الأرقام.'); return; }
+        show(out, res([['طول اللفة', f2(q2.turnLen), 'مم'], ['الطول الكلي للسلك', f1(q2.total), 'مم', true], ['الارتفاع الكلي', f1(q2.rise), 'مم'], ['ميل اللولب', f2(q2.angle), 'درجة']]) + card('ملاحظة', '<p class="note">القطر D هو قطر محور السلك (مش الخارجي). طول اللفة = √((π×D)² + الخطوة²).</p>'));
+      } else {
+        var t3 = S4.triangle(k, a, b, c); if (!t3.ok) { bad(out, 'الأرقام دي مش بتعمل مثلث.'); return; }
+        var ang = t3.C * Math.PI / 180, A = [0, 0], B = [t3.a, 0], C = [t3.b * Math.cos(ang), t3.b * Math.sin(ang)];
+        // a opposite A: place side c along x: A=(0,0), B=(c,0), C from b and angle A
+        var aA = t3.A * Math.PI / 180; B = [t3.c, 0]; C = [t3.b * Math.cos(aA), t3.b * Math.sin(aA)];
+        var d2 = drawItems([{ t: 'p', pts: [A, B, C], closed: true, fill: '#eef2f4' }], 'gmSvg');
+        h = res([['ضلع a', f2(t3.a), 'مم', true], ['ضلع b', f2(t3.b), 'مم', true], ['ضلع c', f2(t3.c), 'مم', true], ['زاوية A', f2(t3.A), 'درجة'], ['زاوية B', f2(t3.B), 'درجة'], ['زاوية C', f2(t3.C), 'درجة'], ['المساحة', f1(t3.area / 100), 'سم²'], ['الارتفاع على c', f2(t3.hc), 'مم']]);
+        h += card('الشكل (مقاس حقيقي)', d2.svg + '<p class="note">a قصاد A، b قصاد B، c قصاد C. القاعدة c. الأبعاد ' + f1(d2.W) + ' × ' + f1(d2.H) + ' مم.</p>' + btns(p));
+        finish(p, out, h, 'gmSvg', 'مثلث\na=' + f2(t3.a) + ' b=' + f2(t3.b) + ' c=' + f2(t3.c) + '\nA=' + f1(t3.A) + ' B=' + f1(t3.B) + ' C=' + f1(t3.C));
+      }
+    } });
+  function show(out, h) { out.innerHTML = h; out.scrollIntoView({ behavior: 'smooth' }); }
+
+  simple({ id: 'ps', title: 'ماسورة على كورة / قبة', icon: '<circle cx="34" cy="40" r="26" fill="url(#gH)"' + ST + '/><rect x="46" y="32" width="28" height="16" rx="3" fill="url(#gV)"' + ST + '/>',
+    fields: [{ id: 'R', label: 'نصف قطر الكورة / القبة', val: 600 }, { id: 'd', label: 'قطر الماسورة', val: 150 }, { id: 'y', label: 'إزاحة المحور (أفقي)', val: 0 }, { id: 'z', label: 'إزاحة المحور (رأسي)', val: 0 }, { id: 'L', label: 'L طول الماسورة من سنتر الكورة', val: 800 }, { id: 'n', label: 'عدد القسمات', opts: [[12, 12], [16, 16], [24, 24], [36, 36]], val: 16 }, THK],
+    hint: 'ماسورة بتلزق في كورة أو قبة أو قاع كروي. لو المحور بيعدي بالسنتر الفرد مستطيل مقصوص بحد مستقيم.',
+    diag: '<circle cx="110" cy="100" r="80" fill="#cfd8dc" stroke="#263238" stroke-width="2.5"/><rect x="170" y="80" width="110" height="40" fill="#eceff1" stroke="#263238" stroke-width="2.5"/>' + T(100, 104, 'R') + T(230, 72, 'd') + T(240, 146, 'L', 'start'),
+    calc: function (p, out) {
+      var R = V(p, 'R'), d = V(p, 'd'), y = V(p, 'y'), z = V(p, 'z'), L = V(p, 'L'), n = parseInt(VS(p, 'n'), 10), t = V(p, 'T');
+      if (!(R > 0 && d > 0 && L > 0 && t >= 0) || isNaN(y) || isNaN(z)) { bad(out, 'راجع الأرقام.'); return; }
+      var q = S4.pipeOnSphere(R, d / 2, y, z, L, n); if (!q.ok) { bad(out, q.why === 'short' ? 'L صغير: الماسورة لازم توصل لبره الكورة.' : 'الماسورة بتخرج برا الكورة: صغّر القطر أو الإزاحة.'); return; }
+      var w = steelWeightKg(q.width * (L - R) , t), fine = [], i, r = d / 2;
+      for (i = 0; i <= 120; i++) { var th = 2 * Math.PI * i / 120, yy = y + r * Math.cos(th), zz = z + r * Math.sin(th); fine.push([q.width * i / 120, L - Math.sqrt(R * R - yy * yy - zz * zz)]); }
+      var h = res([['عرض فرد الماسورة', f1(q.width), 'مم', true], ['أطول ضلع', f1(q.hMax), 'مم', true], ['أقصر ضلع', f1(q.hMin), 'مم']]);
+      h += card('فرد الماسورة (مقاس حقيقي)', stripSvg(q.width, q.ord, n, 'psSvg', fine) + '<p class="note">الأبعاد ' + f1(q.width) + ' × ' + f1(q.hMax) + ' مم.</p>' + btns(p));
+      h += card('جدول الارتفاعات', ordTable(q.ord.map(function (o) { return [o.x, o.h]; }), ['المسافة', 'الارتفاع']));
+      h += card('علامة الفتحة على الكورة', '<p class="note">من قطب الكورة (النقطة اللي عليها محور الماسورة لو بتعدي السنتر): المسافة على سطح الكورة (قوس) والزاوية حواليها.</p>' + tbl(['#', 'مسافة قوس', 'زاوية'], q.hole.slice(0, n).map(function (k, i) { return [i, f1(k.arc), f1(k.az) + '°']; })));
+      finish(p, out, h, 'psSvg', 'ماسورة على كورة\nR=' + f1(R) + ' d=' + f1(d) + ' L=' + f1(L) + '\nعرض الفرد ' + f1(q.width) + ' أطول/أقصر ' + f1(q.hMax) + '/' + f1(q.hMin));
+    } });
+  simple({ id: 'ge', title: 'كوع مقسوم عادي / مخفض', icon: '<path d="M10 66 L10 44 L24 30 L44 12 L64 12 L64 36 L48 36 L38 46 L30 54 L30 66 Z" fill="url(#gH)"' + ST + '/>',
+    fields: [{ id: 'D1', label: 'القطر عند البداية', val: 300 }, { id: 'D2', label: 'القطر عند النهاية (زي البداية = كوع عادي)', val: 200 }, { id: 'A', label: 'زاوية الكوع (درجة)', val: 90 }, { id: 'R', label: 'R نصف قطر خط المنتصف', val: 400 }, { id: 'N', label: 'عدد القطع', opts: [[2, 2], [3, 3], [4, 4], [5, 5], [6, 6], [7, 7]], val: 4 }, { id: 's1', label: 'مستقيم أول', val: 0 }, { id: 's2', label: 'مستقيم تاني', val: 0 }, { id: 'm', label: 'دقة القسمات', opts: [[8, 8], [12, 12], [16, 16], [24, 24]], val: 12 }, THK],
+    hint: 'كل قطعة بتتفرد بالتثليث. الخط صفر في الرسم = ناحية الداخل (الرقبة) والقصير. القطع الطرفية نص قطعة. القطر بيتغير بالتدريج على طول الكوع.',
+    diag: P('M20 170 L20 120 L60 80 L120 40 L180 25 L180 70 L125 85 L85 120 L80 170 Z') + T(40, 190, 'D1') + T(205, 52, 'D2', 'start') + T(100, 80, 'R'),
+    calc: function (p, out) {
+      var D1 = V(p, 'D1'), D2 = V(p, 'D2'), A = V(p, 'A'), R = V(p, 'R'), N = parseInt(VS(p, 'N'), 10), s1 = V(p, 's1'), s2 = V(p, 's2'), m = parseInt(VS(p, 'm'), 10), t = V(p, 'T');
+      if (!(D1 > 0 && D2 > 0 && A > 0 && A < 180 && R > 0 && s1 >= 0 && s2 >= 0 && t >= 0)) { bad(out, 'راجع الأرقام.'); return; }
+      if (R < Math.max(D1, D2) / 2 * 1.05) { bad(out, 'R صغير على القطر: لازم يكون أكبر من نص القطر الكبير.'); return; }
+      var e = S4.taperElbow(D1, D2, A, R, N, s1, s2, m); if (!e.ok) { bad(out, 'راجع الأرقام.'); return; }
+      var items = [], ox = 0, gap = Math.max(D1, D2) * 0.2, rows = [], i, q;
+      e.pieces.forEach(function (U, k) {
+        var mnx = 1e18, mxx = -1e18, mny = 1e18;
+        U.FB.concat(U.FT).forEach(function (pp) { mnx = Math.min(mnx, pp[0]); mxx = Math.max(mxx, pp[0]); mny = Math.min(mny, pp[1]); });
+        var sh = function (pp) { return [pp[0] - mnx + ox, pp[1] - mny]; }, FB = U.FB.map(sh), FT = U.FT.map(sh), cx = 0, cy = 0;
+        items.push({ t: 'p', pts: FB.concat(FT.slice().reverse()), closed: true, fill: '#eef2f4' });
+        for (i = 0; i <= m; i++) { items.push({ t: 'l', x1: FB[i][0], y1: FB[i][1], x2: FT[i][0], y2: FT[i][1], stroke: '#e8590c', dash: 1, sw: 1 }); if (i < m) items.push({ t: 'l', x1: FB[i + 1][0], y1: FB[i + 1][1], x2: FT[i][0], y2: FT[i][1], stroke: '#90a4ae', dash: 1, sw: 0.6 }); }
+        FB.concat(FT).forEach(function (pp) { cx += pp[0]; cy += pp[1]; });
+        items.push({ t: 'x', x: cx / (2 * (m + 1)), y: cy / (2 * (m + 1)), s: String(k + 1), k: 1.8 });
+        ox += mxx - mnx + gap;
+        rows.push([k + 1, f1(U.gen[0]), f1(U.gen[m / 2]), f1(U.bch.reduce(function (a, b) { return a + b; }, 0))]);
+      });
+      var d = drawItems(items, 'geSvg'), w = steelWeightKg(e.area, t);
+      var h = res([['عدد القطع', String(N), '', true], ['المساحة الكلية', f1(e.area / 100), 'سم²'], ['الوزن', f2(w), 'كجم'], ['طول خط المنتصف', f1(e.total), 'مم']]);
+      h += card('الفرد بالتثليث (مقاس حقيقي)', d.svg + '<p class="note">كل قطعة بالترتيب من البداية. الخط البرتقالي = قسمات، الرمادي = أقطار. الأبعاد ' + f1(d.W) + ' × ' + f1(d.H) + ' مم.</p>' + btns(p));
+      h += card('أطوال القطع', tbl(['قطعة', 'قصير (داخل)', 'طويل (خارج)', 'محيط القاعدة'], rows) + '<p class="note">اللحام بين القطعتين على الخط صفر. القطر عند الوصلات: ' + e.cum.slice(1, N).map(function (c) { return f1(2 * e.radAt(c)); }).join(' / ') + ' مم.</p>');
+      finish(p, out, h, 'geSvg', 'كوع مقسوم\nD1=' + f1(D1) + ' D2=' + f1(D2) + ' زاوية ' + f1(A) + ' R=' + f1(R) + ' قطع ' + N + '\nالمساحة ' + f1(e.area / 100) + ' سم²');
+    } });
+  simple({ id: 'cb', title: 'فرع مخروطي على ماسورة / مخروط', icon: '<rect x="6" y="48" width="68" height="20" rx="3" fill="url(#gH)"' + ST + '/><path d="M28 48 L34 14 L50 14 L56 48 Z" fill="url(#gV)"' + ST + '/>',
+    fields: [{ id: 'R0', label: 'نصف قطر الأساسية عند س=٠', val: 300 }, { id: 'g', label: 'ميل الأساسية (درجة، ٠ = ماسورة، موجب = تتسع ناحية س+)', val: 0 }, { id: 'px', label: 'مكان محور الفرع على الأساسية (س)', val: 0 }, { id: 'e', label: 'إزاحة الفرع عن المحور', val: 0 }, { id: 'A', label: 'زاوية الفرع مع محور الأساسية', val: 90 }, { id: 'Db', label: 'قطر الفرع عند الأساسية (Db)', val: 200 }, { id: 'Dt', label: 'قطر الفرع في الطرف (Dt)', val: 100 }, { id: 'L', label: 'L طول الفرع من نقطة المحور', val: 500 }, { id: 'n', label: 'عدد القسمات', opts: [[12, 12], [16, 16], [24, 24], [36, 36]], val: 24 }, THK],
+    hint: 'فرع على شكل مخروط (مخفض) بيلزق في ماسورة أو مخروط، بزاوية أو بدون. القطران لازم يكونوا مختلفين، ولو متساويين استعمل شاشة "تي بزاوية". الفرد قطاع بنصف قطر الخط المائل.',
+    diag: '<rect x="20" y="130" width="260" height="50" rx="6" fill="#cfd8dc" stroke="#263238" stroke-width="2.5"/><path d="M95 130 L125 30 L175 30 L205 130 Z" fill="#eceff1" stroke="#263238" stroke-width="2.5"/>' + T(150, 24, 'Dt') + T(150, 120, 'Db') + T(225, 85, 'L', 'start') + T(60, 160, 'R0') + T(90, 110, 'α', 'end'),
+    calc: function (p, out) {
+      var R0 = V(p, 'R0'), g = V(p, 'g'), px = V(p, 'px'), e = V(p, 'e'), A = V(p, 'A'), Db = V(p, 'Db'), Dt = V(p, 'Dt'), L = V(p, 'L'), n = parseInt(VS(p, 'n'), 10), t = V(p, 'T');
+      if (!(R0 > 0 && Db > 0 && Dt > 0 && L > 0 && t >= 0) || isNaN(g) || isNaN(px) || isNaN(e) || A < 10 || A > 90 || Math.abs(g) > 60) { bad(out, 'راجع الأرقام (الزاوية ١٠ لـ ٩٠، الميل لحد ٦٠).'); return; }
+      var q = S4.coneBranch(R0, g, px, e, A, Db / 2, Dt / 2, L, n);
+      if (!q.ok) { bad(out, q.why === 'cyl' ? 'القطران متساويين: استعمل شاشة "تي بزاوية".' : q.why === 'short' ? 'L صغير: الفرع لازم يعدي سطح الأساسية.' : 'الفرع مش بيلزق في الأساسية: راجع الإزاحة والأقطار.'); return; }
+      var pts = q.bottom.concat(q.top.slice().reverse()), items = [{ t: 'p', pts: pts, closed: true, fill: '#eef2f4' }], i;
+      for (i = 0; i <= n; i += (n >= 24 ? 2 : 1)) items.push({ t: 'l', x1: q.bottom[i][0], y1: q.bottom[i][1], x2: q.top[i][0], y2: q.top[i][1], stroke: '#e8590c', dash: 1, sw: 1 });
+      var d = drawItems(items, 'cbSvg'), area = 0;
+      for (i = 0; i < n; i++) area += 0.5 * Math.abs(q.bottom[i][0] * q.bottom[i + 1][1] - q.bottom[i + 1][0] * q.bottom[i][1]) - 0.5 * Math.abs(q.top[i][0] * q.top[i + 1][1] - q.top[i + 1][0] * q.top[i][1]);
+      area = Math.abs(area);
+      var h = res([['نصف قطر الفرد (حرف الطرف)', f1(q.lTop), 'مم', true], ['زاوية القطاع الكلية', f1(q.thTotal), 'درجة', true], ['أطول ضلع', f1(q.gmax), 'مم'], ['أقصر ضلع', f1(q.gmin), 'مم'], ['الوزن التقريبي', f2(steelWeightKg(area, t)), 'كجم']]);
+      h += card('الفرد (مقاس حقيقي)', d.svg + '<p class="note">الطرف الصغير قوس نصف قطره ' + f1(q.lTop) + ' مم من نقطة الرأس. الخطوط البرتقالي = قسمات. الأبعاد ' + f1(d.W) + ' × ' + f1(d.H) + ' مم.</p>' + btns(p));
+      h += card('جدول القسمات', tbl(['#', 'زاوية القسمة', 'ضلع (من الطرف لحد الأساسية)', 'نقطة على الأساسية (س)', 'مسافة قوس حوالين الأساسية'], q.hole.slice(0, n).map(function (k, j) { return [j, f1(360 * j / n) + '°', f1(Math.abs(q.lTop - q.lens[j])), f1(k.x), f1(k.arc)]; })) + '<p class="note">الزاوية صفر = جنب الفرع (ناحية ص)، والزاوية ٩٠ = الناحية العالية اللي في مستوى الزاوية (ناحية v). قيس الضلع على الفرد من قوس الطرف للقوس السفلي على كل قسمة. القوس حوالين الأساسية بيتقاس من الخط الرأسي (ص=٠).</p>');
+      finish(p, out, h, 'cbSvg', 'فرع مخروطي\nأساسية R=' + f1(R0) + ' ميل ' + f1(g) + '° فرع ' + f1(Db) + '→' + f1(Dt) + ' L=' + f1(L) + ' زاوية ' + f1(A) + '\nنصف قطر الفرد ' + f1(q.lTop) + ' زاوية ' + f1(q.thTotal) + '°');
+    } });
+})();
+
+// status: b = built, n = not built yet, o = out of scope (reason in 5th field)
+var CATALOG = [
+['أسطوانات وماسورات', 'أسطوانة / ماسورة مفرودة', 'b', 'cy'],
+['أسطوانات وماسورات', 'قطع مائل لماسورة بزاوية واحدة', 'b', 'cut'],
+['أسطوانات وماسورات', 'ماسورة بقطعين مائلين (دائرة لدائرة بزاوية)', 'b', 'tc'],
+['أسطوانات وماسورات', 'كوع مقسوم (ميتر) من قطعتين لسبع قطع', 'b', 'elbow'],
+['أسطوانات وماسورات', 'كوع لوبستر / مقسوم بنصف قطر', 'b', 'elbow'],
+['أسطوانات وماسورات', 'كوع مقسوم مخفض (القطر بيتغير)', 'b', 'ge'],
+['أسطوانات وماسورات', 'عدلة بكوعين (أوفست) ماسورة', 'b', 'off'],
+['أسطوانات وماسورات', 'ماسورة بيضاوية (قطع ناقص / أوفال)', 'b', 'ep'],
+['أسطوانات وماسورات', 'ماسورة مضلعة (٣ لـ ١٢ ضلع)', 'b', 'pg'],
+['أسطوانات وماسورات', 'ماسورة على شكل D / نص دايرة ونص مستطيل', 'b', 'bd'],
+['أسطوانات وماسورات', 'ماسورة بسلك ملفوف / ماسورة لولبية (طول لفة)', 'b', 'gm'],
+['أسطوانات وماسورات', 'كوع مدور مسبوك بنصف قطر (تورس) بالقطع الصغيرة', 'b', 'elbow'],
+['تيهات وفروع', 'تي ٩٠° متساوي وغير متساوي القطر', 'b', 'tee'],
+['تيهات وفروع', 'تي / لاتيرال بزاوية', 'b', 'ta'],
+['تيهات وفروع', 'تي مزاح (الفرع بعيد عن المحور)', 'b', 'ta'],
+['تيهات وفروع', 'Y فرعين / بنطلون (بريتشز)', 'b', 'yy'],
+['تيهات وفروع', 'صليب ٤ اتجاهات', 'b', 'yy'],
+['تيهات وفروع', 'فرع مخروطي على ماسورة', 'b', 'cb'],
+['تيهات وفروع', 'فرع على مخروط (لاتيرال على مخروط)', 'b', 'cb'],
+['تيهات وفروع', 'تقاطع مخروط مع مخروط', 'b', 'cb'],
+['تيهات وفروع', 'ماسورة على مخروط', 'b', 'pc'],
+['تيهات وفروع', 'ماسورة على كورة / قبة', 'b', 'ps'],
+['تيهات وفروع', 'فرع مستطيل على دكت / قطع دكت مستطيل بزاوية', 'b', 'rb'],
+['تيهات وفروع', 'فرع دايري على دكت مستطيل (طاقة / كولر): كولر أسطواني والفتحة دايرة', 'b', 'cy'],
+['تيهات وفروع', 'فرع مستطيل على ماسورة مدورة (سرج)', 'b', 'sd'],
+['تيهات وفروع', 'ماسورة على ماسورة بقطرين وإزاحة (فتحة وفرع)', 'b', 'ta'],
+['مخاريط', 'مخروط كامل (قطاع)', 'b', 'cone'],
+['مخاريط', 'مخروط مقطوع / مخفض متحد المحور', 'b', 'frustum'],
+['مخاريط', 'مخفض مائل / مخروط مائل بإزاحة', 'b', 'ecc'],
+['مخاريط', 'مخروط مائل بقاعدة بيضاوية', 'b', 'ov'],
+['مخاريط', 'مخروط مقطوع بزاوية', 'b', 'cc'],
+['مخاريط', 'مخروط مائل مقطوع', 'b', 'ov'],
+['مخاريط', 'قمع (مخروط + رقبة) وقطاع حلقة', 'b', 'cs'],
+['مخاريط', 'مخروط من الخط المائل والزاوية (غطاء / أباجورة)', 'b', 'cs'],
+['مخاريط', 'مخروط قاعدته بيضاوية وقمته دايرة', 'b', 'ov'],
+['مخاريط', 'مخروط مائل بقمة بيضاوية', 'b', 'ov'],
+['أهرام', 'هرم مربع / هرم مقطوع', 'b', 'pyr'],
+['أهرام', 'هرم مقطوع مستطيل غير متساوي', 'b', 'rt'],
+['أهرام', 'هرم مائل (الرأس مزاح)', 'b', 'ap'],
+['أهرام', 'هرم مقطوع بزاوية', 'b', 'cc'],
+['أهرام', 'هرم مضلع (٥ لـ ١٢ ضلع) كامل ومقطوع', 'b', 'pg'],
+['أهرام', 'سقف مائل أربع جنبات (هيب): طول الحرف والميل', 'b', 'rm'],
+['تحويلات (ترانزيشن)', 'مربع لدائرة متحد المحور', 'b', 's2r'],
+['تحويلات (ترانزيشن)', 'مستطيل لدائرة بإزاحة', 'b', 'ro'],
+['تحويلات (ترانزيشن)', 'مستطيل لدائرة والقمة مايلة', 'b', 'ro'],
+['تحويلات (ترانزيشن)', 'دائرة لبيضاوي', 'b', 'ro'],
+['تحويلات (ترانزيشن)', 'مستطيل لمستطيل (قادوس) بإزاحة', 'b', 'rt'],
+['تحويلات (ترانزيشن)', 'قادوس / هوبر', 'b', 'hp'],
+['تحويلات (ترانزيشن)', 'قادوس بجنب عمودي (مخرج على الحافة)', 'b', 'hp'],
+['تحويلات (ترانزيشن)', 'دائرة لدائرة بزاوية', 'b', 'tc'],
+['تحويلات (ترانزيشن)', 'مربع لمربع مدوّر (ملفوف ٤٥°)', 'b', 'xr'],
+['تحويلات (ترانزيشن)', 'بيضاوي لمستطيل', 'b', 'xr'],
+['تحويلات (ترانزيشن)', 'بيضاوي لدائرة (نفس فرد دائرة لبيضاوي مقلوب)', 'b', 'ro'],
+['تحويلات (ترانزيشن)', 'مضلع لمضلع / مضلع لدائرة', 'b', 'pg'],
+['دكت مستطيل', 'كوع مستطيل ميتر وبنصف قطر', 'b', 're'],
+['دكت مستطيل', 'عدلة مستطيلة (أوفست)', 'b', 'rf'],
+['دكت مستطيل', 'كوع مستطيل مخفض (العرض بيتغير)', 'b', 'xr'],
+['دكت مستطيل', 'كوع مستطيل بزاوية غير ٩٠', 'b', 're'],
+['دكت مستطيل', 'كوع مربع بشفرات توجيه (فينز)', 'b', 've'],
+['دكت مستطيل', 'صليب / تي مستطيل', 'b', 'rb'],
+['كور وقباب وقيعان', 'قاع مقعر طاقية (سفيري)', 'b', 'dh'],
+['كور وقباب وقيعان', 'قاع تورسفيري (طبق)', 'b', 'dh'],
+['كور وقباب وقيعان', 'قاع بيضاوي حقيقي ٢:١', 'b', 'tk'],
+['كور وقباب وقيعان', 'كورة / قبة بالجوري (فصوص)', 'b', 'dm'],
+['كور وقباب وقيعان', 'قطعة كروية (طاقية) من القطر والعمق', 'b', 'dh'],
+['كور وقباب وقيعان', 'قاع مخروطي (رأس مخروطي)', 'b', 'cs'],
+['كور وقباب وقيعان', 'قاع مسطح ودايرة بفلانشة', 'b', 'fl'],
+['كور وقباب وقيعان', 'جوري على شكل قطع ناقص (اليبسويد)', 'b', 'tk'],
+['كور وقباب وقيعان', 'تورس / حلقة مجوفة (دونات) بالقطع', 'b', 'bd'],
+['كور وقباب وقيعان', 'قبة نصف كروية على اسطوانة', 'b', 'dm'],
+['لوالب وسلالم', 'فراشة أوجير (حلزون)', 'b', 'au'],
+['لوالب وسلالم', 'سلم مستقيم (صعاد ونشن ووتر)', 'b', 'st'],
+['لوالب وسلالم', 'سلم لولبي (درجة وحلزون)', 'b', 'st'],
+['لوالب وسلالم', 'مزلقة / مجرى لولبي (شوت)', 'b', 'hc'],
+['لوالب وسلالم', 'ميل الرمبة وطول الوتر', 'b', 'st'],
+['لوالب وسلالم', 'سلم بدرجات مروحية (وينديرز) على كوع', 'b', 'wn'],
+['أشكال مسطحة وحسابات', 'علبة / صينية بالشفة وقطع الركن', 'b', 'bx'],
+['أشكال مسطحة وحسابات', 'بدل الثني وطول الصاج المفرود', 'b', 'bn'],
+['أشكال مسطحة وحسابات', 'ثني السيخ وحلقة السيخ', 'b', 'bn'],
+['أشكال مسطحة وحسابات', 'قوس من الوتر والسهم وقطاع', 'b', 'ar'],
+['أشكال مسطحة وحسابات', 'تقسيم دايرة لأجزاء متساوية', 'b', 'ar'],
+['أشكال مسطحة وحسابات', 'قطع ناقص بالرسم والنقط', 'b', 'ep'],
+['أشكال مسطحة وحسابات', 'مثلث (٥ حالات) وحل زواياه', 'b', 'gm'],
+['أشكال مسطحة وحسابات', 'مضلع منتظم', 'b', 'gm'],
+['أشكال مسطحة وحسابات', 'شبه منحرف / متوازي أضلاع', 'b', 'gm'],
+['أشكال مسطحة وحسابات', 'حلقة / قطاع حلقة / فلانشة', 'b', 'fl'],
+['أشكال مسطحة وحسابات', 'مسامير القلاووظ ودوائر الفتحات (PCD)', 'b', 'fl'],
+['أشكال مسطحة وحسابات', 'جوسيت / مثلث تقوية', 'b', 'bd'],
+['أشكال مسطحة وحسابات', 'مساحة وحجم الخزانات (أسطوانة / كورة / مخروط)', 'b', 'tk'],
+['أشكال مسطحة وحسابات', 'حجم السائل في خزان أفقي بالارتفاع', 'b', 'tk'],
+['قطاعات وحدادة', 'إطار زاوية ٩٠° وقطع ٤٥°', 'b', 'fm'],
+['قطاعات وحدادة', 'إطار مضلع منتظم وزاوية أي', 'b', 'fm'],
+['قطاعات وحدادة', 'وزن زاوية ومجرى وعارضة وشريط وسيخ', 'b', 'wt'],
+['قطاعات وحدادة', 'وزن قطعة وإجمالي', 'b', 'tools'],
+['قطاعات وحدادة', 'كوع زاوية حديد (قطع الجناح للثني)', 'b', 'bd'],
+['قطاعات وحدادة', 'ثني ماسورة / عارضة على قوس (طول وبدل)', 'b', 'bd'],
+['قطاعات وحدادة', 'قطع مواسير مستطيلة ٤٥° ولحام زوايا', 'b', 'fm'],
+['سقف ومجاري ومنتجات', 'ميل السقف وأطوال الكمرات', 'b', 'rm'],
+['سقف ومجاري ومنتجات', 'مزراب / مجرى نصف دائري وركن', 'b', 'rm'],
+['سقف ومجاري ومنتجات', 'غطاء مخروطي بفتحة ماسورة رأسية (مدخنة)', 'b', 'ch'],
+['سقف ومجاري ومنتجات', 'صفيحة مجعدة (تموج) وطول الفرد', 'b', 'rm'],
+['سقف ومجاري ومنتجات', 'خزان اسطواني بقاعين بيضاويين (حجم ومساحة وفرد القرص)', 'b', 'tk']
+];
+
+// ===== batch 5 screens: tanks, roof/gutter/corrugated, bends/torus/gusset =====
+(function () {
+  var U = UI2, V = U.V, VS = U.VS, THK = U.THK, ST = U.ST, bad = U.bad, btns = U.btns, finish = U.finish, drawItems = U.drawItems;
+  function T(x, y, s, a) { return '<text x="' + x + '" y="' + y + '" text-anchor="' + (a || 'middle') + '" font-size="15" font-weight="700" fill="#e8590c">' + s + '</text>'; }
+  function P(d, f) { return '<path d="' + d + '" fill="' + (f || '#cfd8dc') + '" stroke="#263238" stroke-width="2.5" stroke-linejoin="round"/>'; }
+  function res(cells) { return '<div class="card"><h2>النتيجة</h2><div class="res">' + cells.map(function (c) { return cell(c[0], c[1], c[2] || '', c[3]); }).join('') + '</div></div>'; }
+  function card(t, b) { return '<div class="card"><h2>' + t + '</h2>' + b + '</div>'; }
+  function show(out, h) { out.innerHTML = h; out.scrollIntoView({ behavior: 'smooth' }); }
+  function simple(o) { U.defView(o); document.querySelector('#v-home .grid').appendChild(U.DEF[o.id].tile); }
+  function L(x) { return f1(x / 1e6) + ''; } // mm3 -> litres is x/1e6
+  var litre = function (v) { return f1(v / 1e6); };
+
+  simple({ id: 'tk', title: 'خزانات وأحجام وقيعان بيضاوية', icon: '<ellipse cx="40" cy="20" rx="26" ry="8" fill="url(#gT)"' + ST + '/><path d="M14 20 L14 58 A26 8 0 0 0 66 58 L66 20" fill="url(#gH)"' + ST + '/>',
+    fields: [{ id: 'K', label: 'النوع', opts: [['hz', 'خزان أفقي (حجم السائل بالارتفاع)'], ['tk', 'خزان اسطواني بقاعين بيضاويين'], ['hd', 'قاع بيضاوي حقيقي (فرد القرص)'], ['eg', 'جوري قاع بيضاوي (فصوص)'], ['sp', 'كورة'], ['cn', 'مخروط مقطوع']], val: 'hz', full: true }, { id: 'D', label: 'القطر D', val: 1000 }, { id: 'Lh', label: 'الطول L', val: 2000 }, { id: 'h', label: 'ارتفاع السائل (أفقي) / عمق القاع b', val: 300 }, { id: 'f', label: 'الجزء المستقيم للقاع', val: 40 }, { id: 'D2', label: 'القطر التاني (للمخروط)', val: 400 }, { id: 'N', label: 'عدد الفصوص (للجوري)', val: 12 }, THK],
+    hint: 'القاع البيضاوي ٢:١ عمقه = القطر ÷ ٤. اللترات = الحجم بالمم³ ÷ مليون. فرد القرص بالمساحة المتساوية من غير نقص السمك.',
+    diag: '<ellipse cx="80" cy="95" rx="30" ry="60" fill="#cfd8dc" stroke="#263238" stroke-width="2.5"/><rect x="80" y="35" width="140" height="120" fill="#cfd8dc" stroke="#263238" stroke-width="2.5"/><ellipse cx="220" cy="95" rx="30" ry="60" fill="#eceff1" stroke="#263238" stroke-width="2.5"/><rect x="80" y="105" width="140" height="50" fill="#4dabf7" opacity=".6"/>' + T(150, 25, 'L') + T(150, 175, 'D') + T(255, 100, 'b', 'start'),
+    calc: function (p, out) {
+      var k = VS(p, 'K'), D = V(p, 'D'), Lh = V(p, 'Lh'), h = V(p, 'h'), f = V(p, 'f'), D2 = V(p, 'D2'), t = V(p, 'T');
+      if (!(D > 0) || isNaN(h) || isNaN(f) || isNaN(Lh) || isNaN(D2) || !(t >= 0)) { bad(out, 'راجع الأرقام.'); return; }
+      if (k === 'hz') { var q = S5.horizCyl(D, Lh, h); if (!q.ok) { bad(out, 'الارتفاع بين صفر والقطر، والطول أكبر من صفر.'); return; } show(out, res([['حجم السائل', litre(q.vol), 'لتر', true], ['الحجم الكلي', litre(q.full), 'لتر'], ['نسبة الامتلاء', f1(q.frac * 100), '%']])); }
+      else if (k === 'tk') {
+        if (!(Lh > 0 && h > 0)) { bad(out, 'راجع الطول وعمق القاع.'); return; }
+        var e = S5.ellipsoidHead(D, h, f), body = Math.PI * D * Lh, vol = Math.PI * D * D / 4 * Lh + 2 * e.vol;
+        show(out, res([['حجم الخزان', litre(vol), 'لتر', true], ['مساحة الصاج الكلية', f1((body + 2 * e.total) / 100), 'سم²'], ['فرد القرص لكل قاع', f1(e.blank), 'مم', true], ['الجسم: فرد', f1(Math.PI * D) + ' × ' + f1(Lh), 'مم'], ['الوزن', f2(steelWeightKg(body + 2 * e.total, t)), 'كجم']]));
+      } else if (k === 'hd') {
+        if (!(h > 0)) { bad(out, 'اكتب عمق القاع.'); return; }
+        var e2 = S5.ellipsoidHead(D, h, f); show(out, res([['قطر القرص (فرد)', f1(e2.blank), 'مم', true], ['مساحة القاع', f1(e2.total / 100), 'سم²'], ['حجم القاع', litre(e2.vol), 'لتر'], ['الوزن', f2(steelWeightKg(e2.total, t)), 'كجم']]) + card('ملاحظة', '<p class="note">قطر القرص من تساوي المساحة (القاع + الجزء المستقيم). زود هامش القص وراعي نقص السمك عند الكبس.</p>'));
+      } else if (k === 'eg') {
+        var Ng = Math.round(V(p, 'N')), g = S5.ellipsoidGores(D, h, Ng, 20); if (!g.ok) { bad(out, 'اكتب عمق القاع وعدد الفصوص (٣ فأكتر).'); return; }
+        var left = [], right = [];
+        g.pts.forEach(function (q) { left.push([-q.w / 2, q.s]); right.push([q.w / 2, q.s]); });
+        var dr = drawItems([{ t: 'p', pts: left.concat(right.slice().reverse()), closed: true, fill: '#eef2f4' }], 'tkSvg');
+        var rows = g.pts.map(function (q, j) { return '<tr><td>' + j + '</td><td>' + f1(q.s) + '</td><td>' + f1(q.w) + '</td></tr>'; }).join('');
+        show(out, res([['عدد الفصوص', String(Ng), '', true], ['طول الفص', f1(g.length), 'مم', true], ['أقصى عرض', f1(g.maxW), 'مم', true], ['مساحة الكل', f1(g.areaAll / 100), 'سم²'], ['الوزن', f2(steelWeightKg(g.areaAll, t)), 'كجم']]) + card('فص واحد (مقاس حقيقي)', dr.svg + '<p class="note">القمة فوق. الأبعاد ' + f1(dr.W) + ' × ' + f1(dr.H) + ' مم. اقطع ' + Ng + ' فص زي بعض. من غير نقص السمك عند الكبس.</p>') + card('جدول الفص', '<table><tr><th>#</th><th>بعد من القمة</th><th>العرض</th></tr>' + rows + '</table>'));
+      } else if (k === 'sp') show(out, res([['الحجم', litre(S5.sphereVol(D)), 'لتر', true], ['المساحة', f1(Math.PI * D * D / 100), 'سم²']]));
+      else show(out, res([['حجم المخروط المقطوع', litre(S5.coneVol(D, D2, Lh)), 'لتر', true], ['الارتفاع', f1(Lh), 'مم']]));
+    } });
+
+  simple({ id: 'rm', title: 'سقف وميزاب وصاج مموج', icon: '<path d="M6 56 L40 14 L74 56 Z" fill="url(#gH)"' + ST + '/>',
+    fields: [{ id: 'K', label: 'النوع', opts: [['rf', 'سقف: ميل وطول الجمالون'], ['gt', 'ميزاب نصف دايرة'], ['cr', 'صاج مموج (طول الفرد)']], val: 'rf', full: true }, { id: 'a', label: 'البحر الكلي / نصف قطر الميزاب / ارتفاع الموجة', val: 8000 }, { id: 'b', label: 'الارتفاع (الرايز) / الشفة / خطوة الموجة', val: 3000 }, { id: 'c', label: 'بروز السقف / الطول / العرض المغطى', val: 500 }, { id: 'pt', label: 'ميل بالدرجة (لو معروف، بدل الارتفاع)', val: 0 }],
+    hint: 'سقف: البحر والارتفاع (أو الميل)، بيطلع الميل وطول الجمالون والحرف (هيب). ميزاب: أ=نصف القطر، ب=الشفة، ج=الطول. صاج مموج: أ=سعة الموجة (نص الارتفاع)، ب=الخطوة، ج=العرض.',
+    diag: P('M20 150 L150 40 L280 150 Z', '#eceff1') + '<path d="M20 150 L280 150" stroke="#e8590c" stroke-width="2" stroke-dasharray="6 4"/>' + T(150, 172, 'البحر') + T(160, 100, 'ع', 'start') + T(60, 96, 'ز', 'end'),
+    calc: function (p, out) {
+      var k = VS(p, 'K'), a = V(p, 'a'), b = V(p, 'b'), c = V(p, 'c'), pt = V(p, 'pt');
+      if (isNaN(a) || isNaN(b) || isNaN(c) || isNaN(pt) || !(a > 0)) { bad(out, 'راجع الأرقام.'); return; }
+      if (k === 'rf') { var r = S5.roof(a, b, c, pt); if (!r.ok || pt < 0 || pt >= 85 || (pt === 0 && !(b > 0))) { bad(out, 'راجع الارتفاع أو الميل.'); return; } show(out, res([['الميل', f1(r.pitchDeg), 'درجة', true], ['الارتفاع', f1(r.rise), 'مم'], ['طول الجمالون (بدون بروز)', f1(r.rafter), 'مم', true], ['الطول مع البروز', f1(r.total), 'مم'], ['طول الحرف (هيب)', f1(r.hip), 'مم'], ['معامل الميل', f2(r.slopeFactor), '']]) + card('ملاحظة', '<p class="note">مساحة السقف = المساحة الأفقية × معامل الميل. زاوية القطع على الرأس = ' + f1(r.plumbCut) + '°.</p>')); }
+      else if (k === 'gt') { var g = S5.gutter(a, b, c); if (!g.ok) { bad(out, 'راجع الأرقام.'); return; } show(out, res([['عرض الصاج المفرود', f1(g.width), 'مم', true], ['الطول', f1(c), 'مم'], ['مساحة الصاج', f1(g.area / 100), 'سم²'], ['سعة المقطع', f1(g.cap / 100), 'سم²']]) + card('ملاحظة', '<p class="note">عرض الفرد = π × نصف القطر + ٢ × الشفة. الركن الخارجي ٩٠° بيتقص ميتر (٤٥° على الجنبين).</p>')); }
+      else { var w = S5.corrugated(a, b, c); if (!w.ok) { bad(out, 'راجع الأرقام.'); return; } show(out, res([['طول الفرد لكل عرض مغطى', f1(w.dev), 'مم', true], ['معامل الزيادة', f2(w.factor), ''], ['عدد الموجات', f1(w.waves), '']])); }
+    } });
+
+  simple({ id: 'bd', title: 'ثني على قوس / تورس / جوسيت / D', icon: '<path d="M10 66 A40 40 0 0 1 50 26 L70 26" fill="none" stroke="var(--o)" stroke-width="7" stroke-linecap="round"/>',
+    fields: [{ id: 'K', label: 'النوع', opts: [['br', 'ثني ماسورة / عارضة على نصف قطر'], ['an', 'ثني زاوية حديد (قطع الجناح)'], ['ts', 'تورس / حلقة بالقطع (دونات)'], ['gs', 'جوسيت (مثلث تقوية)'], ['dp', 'ماسورة شكل D']], val: 'br', full: true }, { id: 'a', label: 'R نصف قطر / الجناح / R حلقة / ضلع a / عرض D', val: 300 }, { id: 'b', label: 'الزاوية / الزاوية / r الماسورة / ضلع b / ارتفاع D', val: 90 }, { id: 'c', label: 'مستقيم أول / - / عدد القطع / قطع الركن / -', val: 100 }, { id: 'd', label: 'مستقيم تاني', val: 100 }],
+    hint: 'ثني على قوس: أ=R خط المنتصف، ب=الزاوية، ج د المستقيمين. زاوية حديد: أ=طول الجناح، ب=الزاوية. تورس: أ=R، ب=نصف قطر الماسورة، ج=عدد القطع. جوسيت: أ ب ضلعين، ج=قطع الركن. D: أ=العرض، ب=الارتفاع.',
+    diag: '<path d="M30 160 A110 110 0 0 1 140 50 L270 50" fill="none" stroke="#263238" stroke-width="12" stroke-linecap="round"/><path d="M30 160 A110 110 0 0 1 140 50 L270 50" fill="none" stroke="#cfd8dc" stroke-width="7" stroke-linecap="round"/>' + T(80, 100, 'R') + T(200, 38, 'θ'),
+    calc: function (p, out) {
+      var k = VS(p, 'K'), a = V(p, 'a'), b = V(p, 'b'), c = V(p, 'c'), d = V(p, 'd');
+      if (isNaN(a) || isNaN(b) || isNaN(c) || isNaN(d) || !(a > 0)) { bad(out, 'راجع الأرقام.'); return; }
+      if (k === 'br') { var q = S5.bendRadius(a, b, Math.max(c, 0), Math.max(d, 0)); if (!q.ok) { bad(out, 'الزاوية من ١ لـ ١٨٠.'); return; } show(out, res([['طول القوس (خط المنتصف)', f1(q.arc), 'مم', true], ['الطول الكلي للقطعة', f1(q.total), 'مم', true], ['طول المماس', f1(q.tangent), 'مم'], ['الوتر', f1(q.chord), 'مم'], ['السهم', f1(q.sagitta), 'مم']])); }
+      else if (k === 'an') { var n = S5.angleNotch(a, b); if (!n.ok) { bad(out, 'راجع الأرقام.'); return; } show(out, res([['عرض الشق (V) على الجناح', f1(n.notchWidth), 'مم', true], ['زاوية الشق', f1(n.notchAngle), 'درجة'], ['عمق الشق', f1(n.depth), 'مم']]) + card('ملاحظة', '<p class="note">شق على شكل V بعمق الجناح كله وعرضه ٢ × الجناح × tan(الزاوية ÷ ٢)، بيتقفل بالثني ويتلحم.</p>')); }
+      else if (k === 'ts') { var t = S5.torus(a, b, Math.round(c)); if (!t.ok) { bad(out, 'R أكبر من r، والقطع ٣ فأكتر.'); return; } var N = Math.round(c), ord = [], fine = [], i, W = t.width; for (i = 0; i <= 24; i++) { var th = 2 * Math.PI * i / 24, ll = 2 * (a + b * Math.cos(th)) * Math.tan(Math.PI / N); ord.push({ x: W * i / 24, h: ll }); }
+        for (i = 0; i <= 120; i++) { var t2 = 2 * Math.PI * i / 120; fine.push([W * i / 120, 2 * (a + b * Math.cos(t2)) * Math.tan(Math.PI / N)]); }
+        show(out, res([['عدد القطع', String(N), '', true], ['طول القطعة (خارج)', f1(t.heel), 'مم', true], ['طول القطعة (داخل)', f1(t.throat), 'مم', true], ['عرض الفرد', f1(W), 'مم'], ['زاوية القطعة', f2(t.phi), 'درجة'], ['المساحة', f1(t.area / 100), 'سم²']]) + card('فرد القطعة (مقاس حقيقي)', stripSvg(W, ord, 24, 'bdSvg', fine) + '<p class="note">كل القطع زي بعض، مقطوعة ميتر على الجنبين. الصفر = الخارج.</p>')); }
+      else if (k === 'gs') { var g = S5.gusset(a, b, c); if (!g.ok) { bad(out, 'قطع الركن أصغر من الضلعين.'); return; } show(out, res([['الوتر', f1(g.hyp), 'مم', true], ['المساحة', f1(g.area / 100), 'سم²'], ['الزاوية عند ضلع a', f1(g.angA), 'درجة']])); }
+      else { var dd = S5.dPipe(a, b); if (!dd.ok) { bad(out, 'الارتفاع لازم يكون أكبر من نص العرض.'); return; } show(out, res([['عرض الفرد (المحيط)', f1(dd.perim), 'مم', true], ['القوس', f1(dd.arc), 'مم'], ['الجنب المستقيم', f1(dd.side), 'مم'], ['مساحة المقطع', f1(dd.area / 100), 'سم²']])); }
+    } });
+  simple({ id: 'ch', title: 'ماسورة رأسية في مخروط (مدخنة)', icon: '<path d="M40 8 L10 62 L70 62 Z" fill="url(#gH)"' + ST + '/><rect x="34" y="20" width="12" height="30" fill="url(#gV)"' + ST + '/>',
+    fields: [{ id: 'R', label: 'نصف قطر قاعدة المخروط', val: 400 }, { id: 'H', label: 'ارتفاع المخروط', val: 600 }, { id: 'r', label: 'نصف قطر الماسورة', val: 60 }, { id: 'e', label: 'بعد محور الماسورة عن محور المخروط', val: 150 }, { id: 'n', label: 'عدد القسمات', opts: [[12, 12], [16, 16], [24, 24]], val: 16 }],
+    hint: 'ماسورة رأسية بتخترق مخروط. بيدّيك علامة الفتحة على فرد المخروط (بعد من الرأس وزاوية).',
+    diag: P('M150 20 L40 160 L260 160 Z') + '<rect x="140" y="60" width="30" height="80" fill="#eceff1" stroke="#263238" stroke-width="2.5"/>' + T(150, 180, 'R') + T(190, 100, 'e', 'start') + T(205, 60, 'r', 'start'),
+    calc: function (p, out) {
+      var R = V(p, 'R'), H = V(p, 'H'), r = V(p, 'r'), e = V(p, 'e'), n = parseInt(VS(p, 'n'), 10);
+      if (!(R > 0 && H > 0 && r > 0) || isNaN(e)) { bad(out, 'راجع الأرقام.'); return; }
+      var q = S5.coneHole(R, H, r, e, n); if (!q.ok) { bad(out, q.why === 'apex' ? 'الماسورة بتعدي على الرأس: زوّد البعد عن المحور.' : 'الماسورة بتخرج برا المخروط.'); return; }
+      var poly = q.pts.map(function (a) { return a.polar; }), items = [{ t: 'p', pts: U.arcPts(0, 0, q.Sl, -q.sector * Math.PI / 360, q.sector * Math.PI / 360, 80).concat([[0, 0]]), closed: true, fill: '#eef2f4' }, { t: 'p', pts: poly, closed: true, fill: '#ffffff' }];
+      var d = U.drawItems(items, 'chSvg');
+      var rows = q.pts.slice(0, n).map(function (a, j) { return '<tr><td>' + j + '</td><td>' + f1(a.l) + '</td><td>' + f1(a.ang * 180 / Math.PI) + '°</td><td>' + f1(a.P[2]) + '</td></tr>'; }).join('');
+      var shift = 0;
+      show(out, res([['نصف قطر فرد المخروط', f1(q.Sl), 'مم', true], ['زاوية القطاع', f1(q.sector), 'درجة', true]]) + card('الفرد وعلامة الفتحة (مقاس حقيقي)', d.svg + '<p class="note">القطاع هو فرد المخروط بزاوية القطع ' + f1(q.sector) + '°. الفتحة مرسومة بالأبيض. ملحوظة: الزاوية المقاسة من خط يمر بمحور الماسورة ناحية الإزاحة.</p>' + btns(p)) + card('نقط الفتحة', '<table><tr><th>#</th><th>بعد من الرأس</th><th>زاوية على الفرد</th><th>ارتفاع</th></tr>' + rows + '</table>'));
+      U.DEF.ch.p = p; document.getElementById('chPrint').onclick = function () { printSvg('chSvg'); }; shareBtn('chShare', 'فتحة ماسورة في مخروط\nR=' + f1(R) + ' H=' + f1(H) + ' r=' + f1(r) + ' e=' + f1(e) + '\nنصف قطر الفرد ' + f1(q.Sl));
+    } });
+})();
+
+// ===== batch 8 screens: xr (oval-rect / twisted / tapered elbow), sd (saddle), ve (vane elbow), hc (helical chute), wn (winders) =====
+(function () {
+  var U = UI2, V = U.V, VS = U.VS, THK = U.THK, ST = U.ST, bad = U.bad, btns = U.btns, finish = U.finish, drawItems = U.drawItems;
+  function T(x, y, s, a) { return '<text x="' + x + '" y="' + y + '" text-anchor="' + (a || 'middle') + '" font-size="15" font-weight="700" fill="#e8590c">' + s + '</text>'; }
+  function P(d, f) { return '<path d="' + d + '" fill="' + (f || '#cfd8dc') + '" stroke="#263238" stroke-width="2.5" stroke-linejoin="round"/>'; }
+  function res(cells) { return '<div class="card"><h2>النتيجة</h2><div class="res">' + cells.map(function (c) { return cell(c[0], c[1], c[2] || '', c[3]); }).join('') + '</div></div>'; }
+  function card(t, b) { return '<div class="card"><h2>' + t + '</h2>' + b + '</div>'; }
+  function simple(o) { U.defView(o); document.querySelector('#v-home .grid').appendChild(U.DEF[o.id].tile); }
+
+  // ---------- xr ----------
+  simple({ id: 'xr', title: 'تحويلات: بيضاوي لمستطيل / ملفوف / كوع مستطيل مخفض', icon: '<path d="M14 58 L66 58 L56 22 L24 22 Z" fill="url(#gH)"' + ST + '/><ellipse cx="40" cy="22" rx="16" ry="6" fill="url(#gT)"' + ST + '/>',
+    fields: [{ id: 'K', label: 'النوع', opts: [['or', 'مستطيل تحت وبيضاوي فوق'], ['tw', 'مربع/مستطيل لمربع/مستطيل ملفوف'], ['te', 'كوع مستطيل مخفض (الفوهة العليا مايلة)']], val: 'or', full: true },
+      { id: 'A1', label: 'مستطيل تحت: العرض A1', val: 500 }, { id: 'B1', label: 'مستطيل تحت: العمق B1', val: 300 },
+      { id: 'A2', label: 'مستطيل فوق: العرض A2 (للملفوف والكوع)', val: 300 }, { id: 'B2', label: 'مستطيل فوق: العمق B2', val: 200 },
+      { id: 'Da', label: 'البيضاوي: المحور الطويل (للبيضاوي فقط)', val: 400 }, { id: 'Db', label: 'البيضاوي: المحور القصير', val: 250 },
+      { id: 'H', label: 'H الارتفاع', val: 350 }, { id: 'X', label: 'X إزاحة سنتر الفوهة العليا', val: 0 },
+      { id: 'W', label: 'زاوية اللف (للملفوف) درجة', val: 45 }, { id: 'G', label: 'γ ميل الفوهة العليا (للكوع) درجة', val: 30 },
+      { id: 'n', label: 'عدد التقسيمات (للبيضاوي والملفوف)', opts: [[24, 24], [48, 48], [96, 96]], val: 24 }, THK],
+    hint: 'كلها بالتثليث (طريقة المثلثات). البيضاوي: كل نقطة على المستطيل بتقابل نقطة على البيضاوي على نفس الاتجاه من السنتر. الملفوف: الفوهة العليا مدارة بالزاوية. الكوع المخفض: الميل من صفر لـ 60 درجة، وفوق كده اعمله قطعتين.',
+    diag: P('M40 160 L260 160 L220 60 L80 60 Z', '#eceff1') + '<ellipse cx="150" cy="60" rx="70" ry="18" fill="#cfd8dc" stroke="#263238" stroke-width="2.5"/>' + T(150, 182, 'A1') + T(36, 110, 'B1', 'end') + T(150, 40, 'أوفال') + T(238, 112, 'H', 'start'),
+    calc: function (p, out) {
+      var k = VS(p, 'K'), A1 = V(p, 'A1'), B1 = V(p, 'B1'), A2 = V(p, 'A2'), B2 = V(p, 'B2'), Da = V(p, 'Da'), Db = V(p, 'Db'), H = V(p, 'H'), X = V(p, 'X'), W = V(p, 'W'), G = V(p, 'G'), n = parseInt(VS(p, 'n'), 10), t = V(p, 'T'), e, nm;
+      if (!(A1 > 0 && B1 > 0 && H > 0) || isNaN(X) || isNaN(W) || isNaN(G) || !(t >= 0)) { bad(out, 'راجع الأرقام.'); return; }
+      if (k === 'or') { if (!(Da > 0 && Db > 0)) { bad(out, 'اكتب محوري البيضاوي.'); return; } e = S6.ovalRect(A1, B1, Da, Db, H, X, n); nm = 'مستطيل لبيضاوي'; }
+      else if (k === 'tw') { if (!(A2 > 0 && B2 > 0)) { bad(out, 'اكتب أبعاد المستطيل الفوقاني.'); return; } e = S6.twisted(A1, B1, A2, B2, H, W, n); nm = 'مستطيل لمستطيل ملفوف'; }
+      else { if (!(A2 > 0 && B2 > 0)) { bad(out, 'اكتب أبعاد المستطيل الفوقاني.'); return; } if (G < 0 || G > 60) { bad(out, 'الميل من صفر لـ 60 درجة.'); return; } e = S6.taperElbow(A1, B1, A2, B2, H, X, G); nm = 'كوع مستطيل مخفض'; if (!e.ok) { bad(out, 'الارتفاع قليل على الميل ده. زوّد H.'); return; } n = 4; }
+      if (!e.ok) { bad(out, 'راجع الأرقام (عدد التقسيمات لازم يتقسم على ٤).'); return; }
+      var w = steelWeightKg(e.area, t), h = '', i, rb = e.FB.slice(), rt = e.FT.slice(), poly = rb.concat(rt), lines = [], labels = [];
+      var fl = e.planar > 0.5 ? 'الأوجه ملتوية بمقدار ' + f1(e.planar) + ' مم: لازم تتقطع من مثلثين وتتثني على القطر (طريقة الورشة).' : 'الأوجه مستوية تقريباً.';
+      h += res([['أقصر خط مائل', f1(e.genMin), 'مم', true], ['أطول خط مائل', f1(e.genMax), 'مم', true], ['المساحة', f1(e.area / 100), 'سم²'], ['الوزن', f2(w), 'كجم'], ['التواء الأوجه', f1(e.planar), 'مم']]);
+      for (i = 0; i <= n; i++) { lines.push([rb[i], rt[i]]); if (i < n) lines.push([rb[i + 1], rt[i]]); }
+      for (i = 0; i <= n; i++) { var dx = rt[i][0] - rb[i][0], dy = rt[i][1] - rb[i][1], len = Math.hypot(dx, dy) || 1; labels.push([rt[i][0] + dx / len * e.genMax * .06, rt[i][1] + dy / len * e.genMax * .06, i]); }
+      var d = triSvg(poly, [rb, rt], lines, labels, 'xrSvg');
+      h += card('رسم الفرد بالتثليث (مقاس حقيقي): ' + nm, d.svg + '<p class="note">الصفر والأخير = خط اللحام. الأبعاد ' + f1(d.W) + ' × ' + f1(d.H) + ' مم. ' + fl + '</p>' + btns(p));
+      var rows = ''; for (i = 0; i < n; i++) rows += '<tr><td>' + i + '</td><td>' + f2(e.gen[i]) + '</td><td>' + f2(e.dia[i]) + '</td><td>' + f2(e.bch[i]) + '</td><td>' + f2(e.tch[i]) + '</td></tr>';
+      h += card('جدول التثليث', '<table><tr><th>#</th><th>خط مائل</th><th>قطري</th><th>وتر تحت</th><th>وتر فوق</th></tr>' + rows + '</table><p class="note">كل مثلث من تلات أضلاع. المثلثات المرسومة تقريب الورشة للسطح (بتطلع أكبر شوية من السطح المنحني الناعم).</p>');
+      finish(p, out, h, 'xrSvg', nm + '\nتحت ' + f1(A1) + '×' + f1(B1) + ' H=' + f1(H) + '\nأقصر/أطول خط: ' + f1(e.genMin) + ' / ' + f1(e.genMax) + '\nالوزن: ' + f2(w) + ' كجم');
+    } });
+
+  // ---------- sd ----------
+  simple({ id: 'sd', title: 'فرع مستطيل على ماسورة مدورة (سرج)', icon: '<ellipse cx="40" cy="52" rx="30" ry="10" fill="url(#gT)"' + ST + '/><rect x="26" y="14" width="28" height="38" fill="url(#gH)"' + ST + '/>',
+    fields: [{ id: 'R', label: 'R نصف قطر الماسورة الرئيسية', val: 150 }, { id: 'a', label: 'a عرض الفرع (على طول الماسورة)', val: 200 }, { id: 'b', label: 'b عمق الفرع (حوالين الماسورة)', val: 180 }, { id: 'L', label: 'L ارتفاع الفرع من سنتر الماسورة لوش الفرع', val: 400 }, THK],
+    hint: 'محور الفرع بيقابل محور الماسورة. الفرع مستطيل a × b. بيدّيك ارتفاع كل نقطة على القطع، وفتحة الماسورة (مستطيل عرضه a وطوله القوس).',
+    diag: '<ellipse cx="150" cy="150" rx="110" ry="26" fill="#cfd8dc" stroke="#263238" stroke-width="2.5"/><rect x="110" y="40" width="80" height="108" fill="#eceff1" stroke="#263238" stroke-width="2.5"/>' + T(150, 30, 'a') + T(100, 95, 'L', 'end') + T(150, 190, 'R'),
+    calc: function (p, out) {
+      var R = V(p, 'R'), a = V(p, 'a'), b = V(p, 'b'), L = V(p, 'L'), t = V(p, 'T');
+      var s = S6.saddle(R, a, b, L, 12); if (!s.ok || !(t >= 0)) { bad(out, 'العمق b لازم يكون أقل من قطر الماسورة، و L أكبر من R.'); return; }
+      var m = 12, pts = [], i, u = 0, per = s.perim, top = [], bot = [];
+      function seg(len, hf) { var k; for (k = 0; k <= 12; k++) { var x = len * k / 12; bot.push([u + x, hf(k / 12)]); } u += len; }
+      seg(a, function () { return s.h0; });
+      seg(b, function (f) { return s.prof[Math.round((1 - f) * m)].h; });
+      seg(a, function () { return s.h0; });
+      seg(b, function (f) { return s.prof[Math.round(f * m)].h; });
+      var poly = [[0, 0], [per, 0]].concat(bot.slice().reverse());
+      var d = drawItems([{ t: 'p', pts: poly, closed: true, fill: '#eef2f4' }], 'sdSvg');
+      var hole = drawItems([{ t: 'p', pts: [[0, 0], [a, 0], [a, s.holeArc], [0, s.holeArc]], closed: true, fill: '#ffffff' }, { t: 'l', x1: a / 2, y1: 0, x2: a / 2, y2: s.holeArc, stroke: '#e8590c', dash: 1, sw: 1 }], 'sd2Svg');
+      var rows = s.prof.map(function (q, j) { return '<tr><td>' + j + '</td><td>' + f1(q.u) + '</td><td>' + f1(q.h) + '</td></tr>'; }).join('');
+      var w = steelWeightKg(s.area, t);
+      var h = res([['ارتفاع الجنب', f1(s.h0), 'مم', true], ['ارتفاع عند نص الوش', f1(L - R + 0 * 1), 'مم'], ['محيط الفرع', f1(per), 'مم'], ['فتحة الماسورة', f1(a) + ' × ' + f1(s.holeArc), 'مم', true], ['مساحة الفرع', f1(s.area / 100), 'سم²'], ['الوزن', f2(w), 'كجم']]);
+      h += card('فرد الفرع (مقاس حقيقي)', d.svg + '<p class="note">الخط المستقيم فوق = وش الفرع. الخط المتعرج تحت = القطع على الماسورة. بالترتيب: جنب a، ثم وش b، ثم جنب a، ثم وش b. الأبعاد ' + f1(d.W) + ' × ' + f1(d.H) + ' مم.</p>' + btns(p));
+      h += card('فتحة الماسورة الرئيسية (مفرودة)', hole.svg + '<p class="note">عرض ' + f1(a) + ' (على طول الماسورة) × طول قوس ' + f1(s.holeArc) + ' حوالين الماسورة. ارسمها في نص الماسورة بعد ما تفردها.</p>');
+      h += card('ارتفاع الوش (من البداية)', '<table><tr><th>#</th><th>البعد على الوش</th><th>الارتفاع</th></tr>' + rows + '</table><p class="note">الارتفاع متماثل حوالين النص. الجنب ثابت = ' + f1(s.h0) + ' مم.</p>');
+      finish(p, out, h, 'sdSvg', 'فرع مستطيل على ماسورة\nR=' + f1(R) + ' a=' + f1(a) + ' b=' + f1(b) + ' L=' + f1(L) + '\nفتحة ' + f1(a) + ' × ' + f1(s.holeArc));
+    } });
+
+  // ---------- ve ----------
+  simple({ id: 've', title: 'كوع مستطيل بشفرات توجيه (فينز)', icon: '<path d="M14 66 L14 14 L66 14 L66 40 L40 40 L40 66 Z" fill="url(#gH)"' + ST + '/><path d="M20 62 Q20 20 62 20" fill="none" stroke="var(--o)" stroke-width="3"/>',
+    fields: [{ id: 'W', label: 'W عرض الدكت في مستوى الكوع', val: 400 }, { id: 'D', label: 'D عمق الدكت (عرض الشفرة)', val: 300 }, { id: 'Ri', label: 'Ri نصف قطر الداخل', val: 100 }, { id: 'N', label: 'عدد الشفرات', val: 3 }, { id: 'tl', label: 'ذيل الشفرة من كل طرف', val: 25 }, { id: 'A', label: 'زاوية الكوع (درجة)', val: 90 }, THK],
+    hint: 'الشفرات أرباع دواير والمسافات متساوية بين الجدران والشفرات. الشفرة = شريط عرضه D وطوله القوس + الذيلين. الخد مسطح بالشكل الحقيقي.',
+    diag: P('M40 170 L40 40 L260 40 L260 110 L150 110 L150 170 Z', '#eceff1') + '<path d="M70 170 Q70 70 170 70 L260 70" fill="none" stroke="#e8590c" stroke-width="3"/>' + T(150, 30, 'W') + T(25, 110, 'Ri', 'end'),
+    calc: function (p, out) {
+      var W = V(p, 'W'), D = V(p, 'D'), Ri = V(p, 'Ri'), N = Math.round(V(p, 'N')), tl = V(p, 'tl'), A = V(p, 'A'), t = V(p, 'T');
+      var q = S6.vaneElbow(W, D, Ri, N, tl, A); if (!q.ok || !(t >= 0)) { bad(out, 'راجع الأرقام.'); return; }
+      var items = [{ t: 'p', pts: U.arcPts(0, 0, q.Ro, 0, q.th, 60).concat(U.arcPts(0, 0, Ri, 0, q.th, 60).reverse()), closed: true, fill: '#eef2f4' }];
+      q.vanes.forEach(function (v) { items.push({ t: 'p', pts: U.arcPts(0, 0, v.r, 0, q.th, 60), closed: false, stroke: '#e8590c', sw: 2 }); });
+      var d = drawItems(items, 'veSvg');
+      var rows = q.vanes.map(function (v) { return '<tr><td>' + v.k + '</td><td>' + f1(v.r) + '</td><td>' + f1(v.arc) + '</td><td>' + f1(v.blank) + ' × ' + f1(D) + '</td></tr>'; }).join('');
+      var tw = 0; q.vanes.forEach(function (v) { tw += steelWeightKg(v.blank * D, t); });
+      var h = res([['الخد (مسطح): نصف القطر الداخل', f1(Ri), 'مم', true], ['الخد: نصف القطر الخارج', f1(q.Ro), 'مم', true], ['زاوية الخد', f1(A), 'درجة'], ['قوس الداخل (الحلق)', f1(q.throat), 'مم', true], ['قوس الخارج (الكعب)', f1(q.heel), 'مم', true], ['المسافة بين الشفرات', f1(q.gap), 'مم'], ['وزن الشفرات', f2(tw), 'كجم']]);
+      h += card('الخد والشفرات (مقاس حقيقي)', d.svg + '<p class="note">الخد قطاع حلقة (عدد ٢ خد). الخطوط البرتقالي مواضع الشفرات. الأبعاد ' + f1(d.W) + ' × ' + f1(d.H) + ' مم.</p>' + btns(p));
+      h += card('الشفرات', '<table><tr><th>#</th><th>نصف القطر</th><th>القوس</th><th>الشريط (طول × عرض)</th></tr>' + rows + '</table><p class="note">الشريط بعد إضافة الذيل ' + f1(tl) + ' مم من كل طرف. الكعب والحلق شرائط عرضها ' + f1(D) + ' وطولها القوس.</p>');
+      finish(p, out, h, 'veSvg', 'كوع بشفرات\nW=' + f1(W) + ' D=' + f1(D) + ' Ri=' + f1(Ri) + ' شفرات=' + N);
+    } });
+
+  // ---------- hc ----------
+  simple({ id: 'hc', title: 'مزلقة / مجرى لولبي (شوت)', icon: '<path d="M20 60 Q40 70 60 60 Q40 48 20 40 Q40 50 60 40 Q40 30 20 20" fill="none" stroke="var(--o)" stroke-width="5"/>',
+    fields: [{ id: 'Do', label: 'القطر الخارج', val: 800 }, { id: 'Di', label: 'قطر العمود الداخلي', val: 200 }, { id: 'p', label: 'الخطوة (الارتفاع في لفة)', val: 400 }, { id: 'n', label: 'عدد اللفات', val: 3 }, { id: 'hw', label: 'ارتفاع الجدار الخارجي', val: 100 }, THK],
+    hint: 'الأرضية لولب (زي الأوجر) بتتفرد قطاع حلقة. الجدار الخارجي شريط بيتفرد متوازي أضلاع. لو اللفات كتير اعمل القطع لفة لفة.',
+    diag: '<path d="M60 160 Q150 190 240 160 Q150 130 60 110 Q150 140 240 110 Q150 80 60 60" fill="none" stroke="#263238" stroke-width="10"/><path d="M60 160 Q150 190 240 160 Q150 130 60 110 Q150 140 240 110 Q150 80 60 60" fill="none" stroke="#cfd8dc" stroke-width="6"/>' + T(150, 24, 'الخطوة', 'middle'),
+    calc: function (p, out) {
+      var Do = V(p, 'Do'), Di = V(p, 'Di'), pt = V(p, 'p'), n = V(p, 'n'), hw = V(p, 'hw'), t = V(p, 'T');
+      var c = S6.chute(Do, Di, pt, n, hw); if (!c.ok || !(t >= 0)) { bad(out, 'راجع الأرقام: القطر الخارج أكبر من الداخلي.'); return; }
+      var f = c.flight, th = f.thetaDeg * Math.PI / 180;
+      var d = drawItems([{ t: 'p', pts: U.arcPts(0, 0, f.ro, 0, th, 80).concat(U.arcPts(0, 0, f.ri, 0, th, 80).reverse()), closed: true, fill: '#eef2f4' }], 'hcSvg');
+      var pw = Math.PI * Do, d2 = drawItems([{ t: 'p', pts: [[0, 0], [pw, -pt], [pw, -pt - hw], [0, -hw]], closed: true, fill: '#eef2f4' }, { t: 'l', x1: 0, y1: 0, x2: pw, y2: 0, stroke: '#9aa5ab', dash: 1, sw: 1 }], 'hc2Svg');
+      var wf = steelWeightKg(f.flatArea, t) * n, ww = steelWeightKg(c.wallArea, t) * n;
+      var h = res([['قطر قطاع الأرضية الخارج', f1(f.ro * 2), 'مم', true], ['قطر القطاع الداخل', f1(f.ri * 2), 'مم', true], ['زاوية القطاع (للفة)', f1(f.thetaDeg), 'درجة', true], ['طول خط الجدار (للفة)', f1(c.wallLen), 'مم', true], ['زاوية الميل عند الجدار', f1(c.wallAngleDeg), 'درجة'], ['ميل متوسط', f1(c.slopeMeanDeg), 'درجة'], ['الارتفاع الكلي', f1(c.height), 'مم'], ['وزن الأرضية', f2(wf), 'كجم'], ['وزن الجدار', f2(ww), 'كجم']]);
+      h += card('أرضية لفة واحدة (مقاس حقيقي)', d.svg + '<p class="note">قطاع حلقة. الفتحة ' + f1(f.gapDeg) + '° بتتقفل بالتركيب فتتكون اللفة. عدد القطع ' + f1(n) + '. الأبعاد ' + f1(d.W) + ' × ' + f1(d.H) + ' مم.</p>' + btns(p));
+      h += card('الجدار الخارجي للفة (مقاس حقيقي)', d2.svg + '<p class="note">متوازي أضلاع: طول القاعدة ' + f1(pw) + ' والفرق الرأسي ' + f1(pt) + ' والارتفاع الرأسي ' + f1(hw) + '. الطول على الخط المائل ' + f1(c.wallLen) + ' والعرض المتعامد ' + f1(c.wallPerpW) + ' مم. الأطراف بتتقص رأسي.</p>');
+      finish(p, out, h, 'hcSvg', 'مزلقة لولبية\nالقطر ' + f1(Do) + '/' + f1(Di) + ' خطوة ' + f1(pt) + ' لفات ' + f1(n) + '\nقطاع: ' + f1(f.ro) + '/' + f1(f.ri) + ' زاوية ' + f1(f.thetaDeg));
+    } });
+
+  // ---------- wn ----------
+  simple({ id: 'wn', title: 'سلم دوران بدرجات مروحية (وينديرز)', icon: '<path d="M14 66 L66 66 L66 14 Z M14 66 L66 40" fill="url(#gH)"' + ST + '/>',
+    fields: [{ id: 'W', label: 'W عرض السلم (مربع الكوع)', val: 900 }, { id: 'N', label: 'عدد الدرجات المروحية', val: 3 }, { id: 'r', label: 'ارتفاع الدرجة', val: 180 }, { id: 'wl', label: 'خط المشي: بعده عن الركن الداخلي', val: 450 }, THK],
+    hint: 'كوع ٩٠° في مربع W × W. الدرجات بتطلع من الركن الداخلي بزوايا متساوية. كل درجة صاج مفرود بالشكل في الجدول (نقط من الركن الداخلي).',
+    diag: '<path d="M40 40 L260 40 L260 170 L40 170 Z" fill="#eceff1" stroke="#263238" stroke-width="2.5"/><path d="M40 170 L260 100 M40 170 L260 40 M40 170 L160 40" stroke="#e8590c" stroke-width="2.5"/>' + T(150, 30, 'W') + T(30, 175, 'ركن', 'end'),
+    calc: function (p, out) {
+      var W = V(p, 'W'), N = Math.round(V(p, 'N')), r = V(p, 'r'), wl = V(p, 'wl'), t = V(p, 'T');
+      var q = S6.winder(W, N, r, wl); if (!q.ok || !(t >= 0)) { bad(out, 'راجع الأرقام: درجتين على الأقل.'); return; }
+      var items = [], cols = ['#eef2f4', '#e3ebef'];
+      q.treads.forEach(function (tr, i) { items.push({ t: 'p', pts: tr.pts, closed: true, fill: cols[i % 2] }); });
+      q.treads.forEach(function (tr) { var cx = 0, cy = 0; tr.pts.forEach(function (a) { cx += a[0]; cy += a[1]; }); items.push({ t: 'x', x: cx / tr.pts.length, y: cy / tr.pts.length, s: String(tr.k), k: 2, fill: '#e8590c' }); });
+      var d = drawItems(items, 'wnSvg');
+      var rows = q.treads.map(function (tr) { return '<tr><td>' + tr.k + '</td><td>' + f1(tr.angDeg) + '°</td><td>' + f1(tr.area / 100) + '</td><td>' + f1(tr.goingWalk) + '</td><td>' + f1(tr.outer) + '</td><td>' + f1(tr.z) + '</td><td>' + tr.pts.map(function (a) { return f1(a[0]) + ',' + f1(a[1]); }).join(' | ') + '</td></tr>'; }).join('');
+      var wt = steelWeightKg(q.total, t);
+      var h = res([['زاوية كل درجة', f1(90 / N), 'درجة', true], ['مساحة المربع (مجموع الدرجات)', f1(q.total / 100), 'سم²'], ['وزن الصاج', f2(wt), 'كجم'], ['الارتفاع الكلي للدرجات', f1(q.treads[N - 1].z), 'مم']]);
+      h += card('الدرجات من فوق (مقاس حقيقي)', d.svg + '<p class="note">الركن الداخلي عند أعلى اليسار (٠،٠). الأبعاد ' + f1(d.W) + ' × ' + f1(d.H) + ' مم.</p>' + btns(p));
+      h += card('جدول الدرجات', '<div style="overflow:auto"><table><tr><th>#</th><th>الزاوية</th><th>مساحة سم²</th><th>عمق عند خط المشي</th><th>الحرف الخارجي</th><th>المنسوب</th><th>نقط الشكل (س،ص)</th></tr>' + rows + '</table></div><p class="note">منسوب الدرجة = رقمها × ارتفاع الدرجة. عمق خط المشي بيتحسب كوتر دايرة بعدها ' + f1(wl) + ' مم.</p>');
+      finish(p, out, h, 'wnSvg', 'سلم مروحي\nW=' + f1(W) + ' درجات=' + N + ' ارتفاع=' + f1(r));
+    } });
+})();
+
+// ===== index screen =====
+(function () {
+  var U = UI2, ST = U.ST;
+  var tot = CATALOG.length, done = CATALOG.filter(function (r) { return r[2] === 'b'; }).length, cats = [], seen = {};
+  CATALOG.forEach(function (r) { if (!seen[r[0]]) { seen[r[0]] = 1; cats.push(r[0]); } });
+  var h = '<div class="card"><h2>فهرس الأشكال</h2><div class="res"><div class="hl"><span>إجمالي الأشكال</span><b>' + tot + '</b></div><div><span>جاهز</span><b>' + done + '</b></div><div><span>لسه</span><b>' + (tot - done) + '</b></div></div><p class="note">كل سطر جاهز بتضغط عليه يفتح الشاشة. اللي علامته ○ لسه مش مبني.</p></div>';
+  cats.forEach(function (c) {
+    var rows = CATALOG.filter(function (r) { return r[0] === c; }), d = rows.filter(function (r) { return r[2] === 'b'; }).length;
+    h += '<div class="card"><h2>' + c + ' (' + d + '/' + rows.length + ')</h2>' + rows.map(function (r) {
+      return r[2] === 'b' ? '<button class="btn line" style="width:100%;text-align:right;margin:4px 0" data-go="' + r[3] + '">✓ ' + r[1] + '</button>' : '<div class="note" style="margin:6px 0">○ ' + r[1] + '</div>';
+    }).join('') + '</div>';
+  });
+  var sec = document.createElement('section'); sec.id = 'v-ix'; sec.className = 'hide';
+  sec.innerHTML = '<div class="card" style="padding:6px"></div>' + h;
+  sec.firstChild.remove();
+  document.querySelector('footer').insertAdjacentElement('beforebegin', sec); titles['ix'] = 'فهرس كل الأشكال';
+  var tile = document.createElement('button'); tile.className = 'tile'; tile.setAttribute('data-go', 'ix');
+  tile.innerHTML = '<svg viewBox="0 0 80 80"><rect x="14" y="12" width="52" height="56" rx="6" fill="url(#gH)"' + ST + '/><path d="M24 28 H56 M24 40 H56 M24 52 H44" stroke="var(--o)" stroke-width="3"/></svg><b>فهرس الأشكال (' + done + '/' + tot + ')</b>';
+  document.querySelector('#v-home .grid').insertBefore(tile, document.querySelector('#v-home .grid').firstChild);
+  views.push('ix');
+  sec.querySelectorAll('[data-go]').forEach(function (b) { b.onclick = function () { show(b.getAttribute('data-go')); }; });
+  tile.onclick = function () { show('ix'); };
 })();
 
 if ('serviceWorker' in navigator) {
