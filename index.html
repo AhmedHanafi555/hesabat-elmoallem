@@ -3205,6 +3205,618 @@ drawEccDiag = function () {
   card.appendChild(p);
 })();
 
+// ===== v14a: index entries must open the RIGHT variant, plus small defects =====
+(function () {
+  function norm(s) {
+    return String(s || '').replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim();
+  }
+  // entry keyword (normalized) -> [screen, mode select id, mode value]
+  var FIX = [
+    ['ماسورة بسلك ملفوف', 'gm', 'gm_K', 'cl'],
+    ['مخروط + رقبة', 'cs', 'cs_K', 'fn'],
+    ['مخروط من الخط المائل', 'cs', 'cs_K', 'cn'],
+    ['قاع مخروطي', 'cs', 'cs_K', 'cn'],
+    ['مربع لمربع مدور', 'xr', 'xr_K', 'tw'],
+    ['كوع مستطيل مخفض', 'xr', 'xr_K', 'te'],
+    ['قاع بيضاوي حقيقي', 'tk', 'tk_K', 'hd'],
+    ['جوري على شكل قطع ناقص', 'tk', 'tk_K', 'eg'],
+    ['خزان اسطواني بقاعين', 'tk', 'tk_K', 'tk'],
+    ['مساحة وحجم الخزانات', 'tk', 'tk_K', 'sp'],
+    ['تورس / حلقة مجوفة', 'bd', 'bd_K', 'ts'],
+    ['جوسيت', 'bd', 'bd_K', 'gs'],
+    ['كوع زاوية حديد', 'bd', 'bd_K', 'an'],
+    ['ماسورة على شكل D', 'bd', 'bd_K', 'dp'],
+    ['سلم لولبي', 'st', 'st_K', 'sp'],
+    ['ميل الرمبة', 'st', 'st_K', 'ra'],
+    ['تقسيم دايرة', 'ar', 'ar_K', 'dv'],
+    ['اطار مضلع منتظم', 'fm', 'fm_K', 'pg'],
+    ['قطع مواسير مستطيلة', 'fm', 'fm_K', 'ca'],
+    ['مزراب', 'rm', 'rm_K', 'gt'],
+    ['صفيحة مجعدة', 'rm', 'rm_K', 'cr'],
+    ['صليب ٤ اتجاهات', 'yy', 'yy_K', 'tw'],
+    ['هرم مقطوع بزاوية', 'cc', 'cc_K', 'py'],
+    ['هرم مضلع', 'pg', 'pg_K', 'fr'],
+    ['مضلع لمضلع', 'pg', 'pg_K', 'fr'],
+    ['مضلع منتظم', 'gm', 'gm_K', 'pg'],
+    ['شبه منحرف', 'gm', 'gm_K', 'tz'],
+    ['قاع مقعر طاقية', 'dh', 'dh_K', 'sp'],
+    ['قطعة كروية', 'dh', 'dh_K', 'sp'],
+    ['قاع تورسفيري', 'dh', 'dh_K', 'to']
+  ];
+
+  function rows() {
+    return Array.prototype.slice.call(document.querySelectorAll('[data-go]')).filter(function (e) { return !e.closest('#v-home'); });
+  }
+  // remember every screen's default mode, so an index entry never inherits the previous visit's mode
+  var DEFS = {};
+  Array.prototype.slice.call(document.querySelectorAll('section select')).forEach(function (s) {
+    if (s.id) DEFS[s.id] = s.value;
+  });
+  function setSel(s, val) {
+    if (!s) return false;
+    s.value = val;
+    s.dispatchEvent(new Event('change', { bubbles: true }));
+    s.dispatchEvent(new Event('input', { bubbles: true }));
+    return s.value === val;
+  }
+  function resetModes(sec) {
+    if (!sec) return;
+    Array.prototype.slice.call(sec.querySelectorAll('select')).forEach(function (s) {
+      if (s.id && DEFS.hasOwnProperty(s.id) && s.value !== DEFS[s.id]) setSel(s, DEFS[s.id]);
+    });
+  }
+  var applied = 0, missing = [];
+  rows().forEach(function (r) {
+    var label = norm(r.textContent).replace(/^✓\s*/, '');
+    var hit = null;
+    for (var i = 0; i < FIX.length; i++) {
+      if (label.indexOf(norm(FIX[i][0])) >= 0) { hit = FIX[i]; break; }
+    }
+    if (hit && !document.getElementById(hit[2])) missing.push(hit[0] + ':' + hit[2]);
+    if (hit) applied++;
+    r.addEventListener('click', (function (h) { return function () {
+      var sec = document.querySelector('section:not(.hide)');
+      resetModes(sec);
+      if (h) setSel(document.getElementById(h[2]), h[3]);
+      window.scrollTo(0, 0);
+      setTimeout(function () {
+        var s2 = document.querySelector('section:not(.hide)');
+        resetModes(s2);
+        if (h) setSel(document.getElementById(h[2]), h[3]);
+      }, 0);
+    }; })(hit));
+  });
+  window.__DEFS = DEFS;
+  window.__MODEFIX = { applied: applied, missing: missing };
+  window.__MODEFIX_TABLE = FIX.map(function (f) { return { key: f[0], view: f[1], sel: f[2], val: f[3] }; });
+
+  // --- entry wording: this screen computes a conical branch on a cone (triangulated cone-cone) ---
+  rows().forEach(function (r) {
+    if (norm(r.textContent).indexOf('تقاطع مخروط مع مخروط') >= 0) r.textContent = '✓ تقاطع مخروط مع مخروط (فرع مخروط على مخروط)';
+  });
+
+  // --- defect: duplicate tile icon (cone and cs were identical) ---
+  var cs = document.querySelector('#v-home .tile[data-go="cs"] svg');
+  if (cs) cs.innerHTML = '<path d="M40 8 L62 40 H18 Z" stroke="var(--o)" stroke-width="1.6" fill="none" stroke-linejoin="round"/>'
+    + '<path d="M30 40 v10 M50 40 v10" stroke="var(--o)" stroke-width="1.6"/>'
+    + '<ellipse cx="40" cy="50" rx="10" ry="3.4" stroke="var(--o)" stroke-width="1.6" fill="none"/>';
+
+  // --- defect: index screen title did not match its tile ---
+  var ixTile = document.querySelector('#v-home .tile[data-go="ix"] b');
+  if (ixTile) {
+    var m = ixTile.textContent.match(/\((\d+)\s*\/\s*(\d+)\)/);
+    var n = rows().length;
+    ixTile.textContent = 'فهرس كل الأشكال (' + n + '/' + n + ')';
+  }
+
+  // --- defect: search box was hard-coded white on a dark theme ---
+  ['srch', 'srch2'].forEach(function (id) {
+    var s = document.getElementById(id);
+    if (s) {
+      s.style.background = 'var(--card)';
+      s.style.color = 'var(--ink)';
+      s.style.border = '1.5px solid var(--line)';
+    }
+  });
+})();
+
+// ===== v14b (1): the drawing follows the selected mode =====
+(function () {
+  var S = '#263238', F = '#cfd8dc', A = '#e8590c', BL = '#1b5d99';
+  function svg(inner) { return inner; }
+  function lab(x, y, t, c) { return '<text x="' + x + '" y="' + y + '" font-size="13" font-weight="700" text-anchor="middle" fill="' + (c || A) + '">' + t + '</text>'; }
+  function dim(x1, y1, x2, y2) { return '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="' + A + '" stroke-width="1.2" stroke-dasharray="4 3"/>'; }
+
+  var SKETCH = {
+    tk: {
+      hz: '<rect x="70" y="55" width="160" height="80" rx="4" fill="' + F + '" stroke="' + S + '" stroke-width="2"/>'
+        + '<ellipse cx="70" cy="95" rx="16" ry="40" fill="' + F + '" stroke="' + S + '" stroke-width="2"/>'
+        + '<ellipse cx="230" cy="95" rx="16" ry="40" fill="' + F + '" stroke="' + S + '" stroke-width="2"/>'
+        + '<path d="M70 95h160v40H70z" fill="' + BL + '" opacity=".35"/>'
+        + lab(150, 40, 'خزان أفقي — منسوب السائل') + dim(70, 145, 230, 145) + lab(150, 165, 'L'),
+      tk: '<rect x="70" y="55" width="160" height="80" fill="' + F + '" stroke="' + S + '" stroke-width="2"/>'
+        + '<ellipse cx="70" cy="95" rx="22" ry="40" fill="#e8eef1" stroke="' + S + '" stroke-width="2"/>'
+        + '<ellipse cx="230" cy="95" rx="22" ry="40" fill="#e8eef1" stroke="' + S + '" stroke-width="2"/>'
+        + lab(150, 40, 'خزان بقاعين بيضاويين') + dim(70, 145, 230, 145) + lab(150, 165, 'L'),
+      hd: '<ellipse cx="150" cy="95" rx="95" ry="42" fill="' + F + '" stroke="' + S + '" stroke-width="2"/>'
+        + '<path d="M55 95h190" stroke="' + A + '" stroke-width="1.2" stroke-dasharray="4 3"/>'
+        + lab(150, 45, 'قاع بيضاوي — منظر جانبي') + lab(150, 165, 'D القطر  /  b العمق'),
+      eg: '<circle cx="150" cy="95" r="60" fill="' + F + '" stroke="' + S + '" stroke-width="2"/>'
+        + '<path d="M150 35v120M90 95h120M107 53l86 84M193 53l-86 84" stroke="' + S + '" stroke-width="1.4" fill="none"/>'
+        + lab(150, 40, 'قاع بيضاوي بالجوري') + lab(150, 175, 'الفصوص تتقص من قرص'),
+      sp: '<circle cx="150" cy="95" r="55" fill="' + F + '" stroke="' + S + '" stroke-width="2"/>'
+        + '<ellipse cx="150" cy="95" rx="55" ry="18" fill="none" stroke="' + S + '" stroke-width="1.2" stroke-dasharray="4 3"/>'
+        + lab(150, 40, 'كورة') + lab(150, 175, 'D القطر'),
+      cn: '<path d="M85 60 L215 60 L150 150 Z" fill="' + F + '" stroke="' + S + '" stroke-width="2"/>'
+        + lab(150, 45, 'مخروط مقطوع') + lab(150, 172, 'D1 تحت  /  D2 فوق  /  H')
+    },
+    bd: {
+      br: '<path d="M60 150 V100 A60 60 0 0 1 120 40 H240" fill="none" stroke="' + S + '" stroke-width="2"/>'
+        + '<path d="M60 120 V100 A30 30 0 0 1 90 70 H240" fill="none" stroke="' + S + '" stroke-width="2"/>'
+        + lab(150, 30, 'ثني ماسورة على نصف قطر') + lab(150, 175, 'R نصف القطر  /  الزاوية'),
+      an: '<path d="M70 150 V60 H210" fill="none" stroke="' + S + '" stroke-width="2"/>'
+        + '<path d="M70 150 V80 H190" fill="none" stroke="' + S + '" stroke-width="2"/>'
+        + '<path d="M70 60 L110 60 L70 100" fill="' + BL + '" opacity=".35" stroke="' + A + '" stroke-width="1.2"/>'
+        + lab(150, 30, 'زاوية حديد — قطع الجناح') + lab(150, 175, 'الجناح بيتقص للثني'),
+      ts: '<circle cx="150" cy="95" r="58" fill="none" stroke="' + S + '" stroke-width="2"/>'
+        + '<circle cx="150" cy="95" r="30" fill="none" stroke="' + S + '" stroke-width="2"/>'
+        + '<path d="M150 37v58M208 95h-58M191 54l-41 41M191 136l-41-41" stroke="' + S + '" stroke-width="1.2"/>'
+        + lab(150, 30, 'تورس / دونات') + lab(150, 175, 'R كبير  /  r صغير'),
+      gs: '<path d="M60 150 H240 L60 50 Z" fill="' + F + '" stroke="' + S + '" stroke-width="2"/>'
+        + lab(150, 30, 'جوسيت — مثلث تقوية') + lab(150, 175, 'a × b × الزاوية'),
+      dp: '<path d="M95 45 V145 M205 45 V145" stroke="' + S + '" stroke-width="2"/>'
+        + '<path d="M95 45 H150 A50 50 0 0 1 150 145 H95" fill="' + F + '" stroke="' + S + '" stroke-width="2"/>'
+        + lab(150, 30, 'ماسورة شكل D') + lab(150, 175, 'العرض  /  الارتفاع')
+    },
+    cs: {
+      cn: '<path d="M150 35 L215 150 H85 Z" fill="' + F + '" stroke="' + S + '" stroke-width="2"/>'
+        + lab(150, 172, 'مخروط كامل — من الرأس للقاعدة'),
+      fr: '<path d="M110 55 H190 L215 150 H85 Z" fill="' + F + '" stroke="' + S + '" stroke-width="2"/>'
+        + lab(150, 172, 'مخروط مقطوع'),
+      fn: '<path d="M115 45 H185 L215 130 H85 Z" fill="' + F + '" stroke="' + S + '" stroke-width="2"/>'
+        + '<rect x="128" y="130" width="44" height="30" fill="' + F + '" stroke="' + S + '" stroke-width="2"/>'
+        + lab(150, 178, 'قمع — مخروط + رقبة')
+    },
+    dh: {
+      sp: '<path d="M60 120 A90 90 0 0 1 240 120" fill="' + F + '" stroke="' + S + '" stroke-width="2"/>'
+        + '<path d="M60 120h180" stroke="' + S + '" stroke-width="2"/>'
+        + '<path d="M150 120 V70" stroke="' + A + '" stroke-width="1.2" stroke-dasharray="4 3"/>'
+        + lab(150, 45, 'قاع كروي') + lab(150, 150, 'D  /  h العمق'),
+      to: '<path d="M55 125 A70 70 0 0 1 150 55 A70 70 0 0 1 245 125" fill="' + F + '" stroke="' + S + '" stroke-width="2"/>'
+        + '<path d="M55 125 A25 25 0 0 1 95 105 A60 60 0 0 1 205 105 A25 25 0 0 1 245 125" fill="none" stroke="' + A + '" stroke-width="1.2" stroke-dasharray="4 3"/>'
+        + lab(150, 45, 'طبق — كورة + ركبة') + lab(150, 152, 'Rc  /  rk')
+    },
+    st: {
+      sr: '<path d="M60 150 H100 V125 H140 V100 H180 V75 H220 V50" fill="none" stroke="' + S + '" stroke-width="2"/>'
+        + lab(150, 172, 'سلم مستقيم — صعاد وعمق'),
+      sp: '<circle cx="150" cy="95" r="62" fill="none" stroke="' + S + '" stroke-width="2"/>'
+        + '<circle cx="150" cy="95" r="30" fill="none" stroke="' + S + '" stroke-width="1.4"/>'
+        + '<path d="M150 33 L150 65 M212 95 L180 95 M194 51 L172 73" stroke="' + A + '" stroke-width="1.4"/>'
+        + lab(150, 175, 'سلم لولبي — زاوية اللفة'),
+      ra: '<path d="M60 150 H230 L60 60 Z" fill="' + F + '" stroke="' + S + '" stroke-width="2"/>'
+        + lab(150, 30, 'رمبة / منحدر') + lab(150, 175, 'الامتداد  /  الميل')
+    }
+  };
+
+  function sketchFor(view, mode) {
+    return SKETCH[view] && SKETCH[view][mode] ? SKETCH[view][mode] : null;
+  }
+  function apply(view) {
+    var sec = document.getElementById('v-' + view);
+    if (!sec) return;
+    var dg = sec.querySelector('svg.sv');
+    if (!dg) return;
+    if (!dg.getAttribute('data-orig')) dg.setAttribute('data-orig', dg.innerHTML);
+    var sel = sec.querySelector('select');
+    if (!sel) return;
+    var k = sketchFor(view, sel.value);
+    dg.innerHTML = k || dg.getAttribute('data-orig');
+  }
+  // re-apply on every mode change and on every screen entry
+  function wire(view) {
+    var sec = document.getElementById('v-' + view);
+    if (!sec) return;
+    var sel = sec.querySelector('select');
+    if (sel && !sel.getAttribute('data-sk')) { sel.setAttribute('data-sk', '1'); sel.addEventListener('change', function () { apply(view); }); }
+    apply(view);
+  }
+  Object.keys(SKETCH).forEach(wire);
+  var _show2 = show;
+  show = function (v) { _show2(v); if (SKETCH[v]) apply(v); };
+  function modeCount() { return Object.keys(SKETCH).reduce(function (n, k) { return n + Object.keys(SKETCH[k]).length; }, 0); }
+  window.__SKETCH = { get views() { return Object.keys(SKETCH); }, get modes() { return modeCount(); }, map: SKETCH, wire: wire };
+})();
+
+// ===== v14b: designer toast on every shape screen =====
+(function () {
+  var el = document.createElement('div');
+  el.id = 'sigToast';
+  el.textContent = 'تصميم وتطوير أحمد حنفي';
+  el.setAttribute('role', 'status');
+  el.setAttribute('aria-live', 'polite');
+  el.style.cssText = 'position:fixed;left:50%;bottom:88px;transform:translateX(-50%) translateY(8px);'
+    + 'background:rgba(10,33,58,.92);color:#ffd23f;border:1px solid #3d6a96;border-radius:999px;'
+    + 'padding:7px 16px;font:700 13px Tahoma,sans-serif;z-index:60;pointer-events:none;'
+    + 'opacity:0;transition:opacity .35s ease, transform .35s ease;max-width:86vw;text-align:center;'
+    + 'direction:rtl;box-shadow:0 6px 18px rgba(0,0,0,.35)';
+  document.body.appendChild(el);
+  var timer = null;
+  function hide() { el.style.opacity = '0'; el.style.transform = 'translateX(-50%) translateY(8px)'; }
+  function showToast() {
+    if (timer) clearTimeout(timer);
+    el.style.opacity = '1';
+    el.style.transform = 'translateX(-50%) translateY(0)';
+    timer = setTimeout(function () { hide(); timer = null; }, 3000);
+  }
+  var SHAPES = {};
+  Array.prototype.slice.call(document.querySelectorAll('#v-home .tile')).forEach(function (t) {
+    SHAPES[t.getAttribute('data-go')] = 1;
+  });
+  var _show = show;
+  show = function (v) {
+    _show(v);
+    if (v !== 'home' && SHAPES[v]) showToast(); else hide();
+  };
+  window.__TOAST = { id: 'sigToast', text: el.textContent };
+})();
+
+// ===== v14b: 3D morphing welcome icon (approved by Ahmed) + splash + version chip =====
+(function () {
+  var VER = '14.2', VERAR = '١٤٫٢';
+  var INNER = '<defs><linearGradient id="mxFace" x1="0.12" y1="0" x2="0.78" y2="1"><stop offset="0" stop-color="#fff6c9"/><stop offset="0.2" stop-color="#ffe27a"/><stop offset="0.52" stop-color="#f7c333"/><stop offset="0.8" stop-color="#d8930f"/><stop offset="1" stop-color="#b26c07"/></linearGradient><linearGradient id="mxSide" x1="0" y1="0" x2="0.55" y2="1"><stop offset="0" stop-color="#a5600a"/><stop offset="0.5" stop-color="#7a4205"/><stop offset="1" stop-color="#452103"/></linearGradient><linearGradient id="mxBevel" x1="0.1" y1="0" x2="0.9" y2="1"><stop offset="0" stop-color="#fffdf2"/><stop offset="0.32" stop-color="#ffeaa8"/><stop offset="0.6" stop-color="#dfa22a"/><stop offset="1" stop-color="#7f4a05"/></linearGradient><linearGradient id="mxSheen" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="0.42" stop-color="#fff" stop-opacity=".6"/><stop offset="0.58" stop-color="#fff" stop-opacity=".6"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><filter id="mxBlur" x="-45%" y="-45%" width="190%" height="190%"><feGaussianBlur stdDeviation="7"/></filter><filter id="mxAo" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.6"/></filter><clipPath id="mxClip"><polygon points="34.0,100.0 121.7,21.0 138.2,44.6 148.5,71.5 152.0,100.0 148.5,128.5 138.2,155.4 121.7,179.0"><animate attributeName="points" dur="10s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.22;.30;.46;.54;.70;.78;1" keySplines=".42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1" values="34.0,100.0 121.7,21.0 138.2,44.6 148.5,71.5 152.0,100.0 148.5,128.5 138.2,155.4 121.7,179.0;34.0,100.0 121.7,21.0 138.2,44.6 148.5,71.5 152.0,100.0 148.5,128.5 138.2,155.4 121.7,179.0;36.0,36.0 150.0,36.0 150.0,64.0 150.0,92.0 92.0,92.0 92.0,123.0 92.0,154.0 36.0,154.0;36.0,36.0 150.0,36.0 150.0,64.0 150.0,92.0 92.0,92.0 92.0,123.0 92.0,154.0 36.0,154.0;152.0,152.0 138.0,100.0 100.0,62.0 48.0,48.0 48.0,100.0 74.0,107.0 93.0,126.0 100.0,152.0;152.0,152.0 138.0,100.0 100.0,62.0 48.0,48.0 48.0,100.0 74.0,107.0 93.0,126.0 100.0,152.0;34.0,100.0 121.7,21.0 138.2,44.6 148.5,71.5 152.0,100.0 148.5,128.5 138.2,155.4 121.7,179.0;34.0,100.0 121.7,21.0 138.2,44.6 148.5,71.5 152.0,100.0 148.5,128.5 138.2,155.4 121.7,179.0"/></polygon></clipPath></defs><g><animateTransform attributeName="transform" type="rotate" dur="10s" repeatCount="indefinite" values="0 100 100;0 100 100;-6 100 100;0 100 100;0 100 100;6 100 100;0 100 100;0 100 100;-6 100 100;0 100 100;0 100 100" keyTimes="0;.22;.26;.30;.46;.50;.54;.70;.74;.78;1" calcMode="spline" keySplines=".4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1"/><polygon points="46.0,130.0 133.7,51.0 150.2,74.6 160.5,101.5 164.0,130.0 160.5,158.5 150.2,185.4 133.7,209.0" fill="#000" opacity="0.4" filter="url(#mxBlur)"><animate attributeName="points" dur="10s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.22;.30;.46;.54;.70;.78;1" keySplines=".42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1" values="46.0,130.0 133.7,51.0 150.2,74.6 160.5,101.5 164.0,130.0 160.5,158.5 150.2,185.4 133.7,209.0;46.0,130.0 133.7,51.0 150.2,74.6 160.5,101.5 164.0,130.0 160.5,158.5 150.2,185.4 133.7,209.0;48.0,66.0 162.0,66.0 162.0,94.0 162.0,122.0 104.0,122.0 104.0,153.0 104.0,184.0 48.0,184.0;48.0,66.0 162.0,66.0 162.0,94.0 162.0,122.0 104.0,122.0 104.0,153.0 104.0,184.0 48.0,184.0;164.0,182.0 150.0,130.0 112.0,92.0 60.0,78.0 60.0,130.0 86.0,137.0 105.0,156.0 112.0,182.0;164.0,182.0 150.0,130.0 112.0,92.0 60.0,78.0 60.0,130.0 86.0,137.0 105.0,156.0 112.0,182.0;46.0,130.0 133.7,51.0 150.2,74.6 160.5,101.5 164.0,130.0 160.5,158.5 150.2,185.4 133.7,209.0;46.0,130.0 133.7,51.0 150.2,74.6 160.5,101.5 164.0,130.0 160.5,158.5 150.2,185.4 133.7,209.0"/></polygon><polygon points="41.0,109.5 128.7,30.5 145.2,54.1 155.5,81.0 159.0,109.5 155.5,138.0 145.2,164.9 128.7,188.5" fill="url(#mxSide)" opacity="0.99"><animate attributeName="points" dur="10s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.22;.30;.46;.54;.70;.78;1" keySplines=".42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1" values="41.0,109.5 128.7,30.5 145.2,54.1 155.5,81.0 159.0,109.5 155.5,138.0 145.2,164.9 128.7,188.5;41.0,109.5 128.7,30.5 145.2,54.1 155.5,81.0 159.0,109.5 155.5,138.0 145.2,164.9 128.7,188.5;45.5,41.5 159.5,41.5 159.5,69.5 159.5,97.5 101.5,97.5 101.5,128.5 101.5,159.5 45.5,159.5;45.5,41.5 159.5,41.5 159.5,69.5 159.5,97.5 101.5,97.5 101.5,128.5 101.5,159.5 45.5,159.5;159.0,161.5 145.0,109.5 107.0,71.5 55.0,57.5 55.0,109.5 81.0,116.5 100.0,135.5 107.0,161.5;159.0,161.5 145.0,109.5 107.0,71.5 55.0,57.5 55.0,109.5 81.0,116.5 100.0,135.5 107.0,161.5;41.0,109.5 128.7,30.5 145.2,54.1 155.5,81.0 159.0,109.5 155.5,138.0 145.2,164.9 128.7,188.5;41.0,109.5 128.7,30.5 145.2,54.1 155.5,81.0 159.0,109.5 155.5,138.0 145.2,164.9 128.7,188.5"/></polygon><polygon points="39.6,107.6 127.3,28.6 143.8,52.2 154.1,79.1 157.6,107.6 154.1,136.1 143.8,163.0 127.3,186.6" fill="url(#mxSide)" opacity="0.99"><animate attributeName="points" dur="10s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.22;.30;.46;.54;.70;.78;1" keySplines=".42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1" values="39.6,107.6 127.3,28.6 143.8,52.2 154.1,79.1 157.6,107.6 154.1,136.1 143.8,163.0 127.3,186.6;39.6,107.6 127.3,28.6 143.8,52.2 154.1,79.1 157.6,107.6 154.1,136.1 143.8,163.0 127.3,186.6;43.6,40.4 157.6,40.4 157.6,68.4 157.6,96.4 99.6,96.4 99.6,127.4 99.6,158.4 43.6,158.4;43.6,40.4 157.6,40.4 157.6,68.4 157.6,96.4 99.6,96.4 99.6,127.4 99.6,158.4 43.6,158.4;157.6,159.6 143.6,107.6 105.6,69.6 53.6,55.6 53.6,107.6 79.6,114.6 98.6,133.6 105.6,159.6;157.6,159.6 143.6,107.6 105.6,69.6 53.6,55.6 53.6,107.6 79.6,114.6 98.6,133.6 105.6,159.6;39.6,107.6 127.3,28.6 143.8,52.2 154.1,79.1 157.6,107.6 154.1,136.1 143.8,163.0 127.3,186.6;39.6,107.6 127.3,28.6 143.8,52.2 154.1,79.1 157.6,107.6 154.1,136.1 143.8,163.0 127.3,186.6"/></polygon><polygon points="38.2,105.7 125.9,26.7 142.4,50.3 152.7,77.2 156.2,105.7 152.7,134.2 142.4,161.1 125.9,184.7" fill="url(#mxSide)" opacity="0.99"><animate attributeName="points" dur="10s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.22;.30;.46;.54;.70;.78;1" keySplines=".42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1" values="38.2,105.7 125.9,26.7 142.4,50.3 152.7,77.2 156.2,105.7 152.7,134.2 142.4,161.1 125.9,184.7;38.2,105.7 125.9,26.7 142.4,50.3 152.7,77.2 156.2,105.7 152.7,134.2 142.4,161.1 125.9,184.7;41.7,39.3 155.7,39.3 155.7,67.3 155.7,95.3 97.7,95.3 97.7,126.3 97.7,157.3 41.7,157.3;41.7,39.3 155.7,39.3 155.7,67.3 155.7,95.3 97.7,95.3 97.7,126.3 97.7,157.3 41.7,157.3;156.2,157.7 142.2,105.7 104.2,67.7 52.2,53.7 52.2,105.7 78.2,112.7 97.2,131.7 104.2,157.7;156.2,157.7 142.2,105.7 104.2,67.7 52.2,53.7 52.2,105.7 78.2,112.7 97.2,131.7 104.2,157.7;38.2,105.7 125.9,26.7 142.4,50.3 152.7,77.2 156.2,105.7 152.7,134.2 142.4,161.1 125.9,184.7;38.2,105.7 125.9,26.7 142.4,50.3 152.7,77.2 156.2,105.7 152.7,134.2 142.4,161.1 125.9,184.7"/></polygon><polygon points="36.8,103.8 124.5,24.8 141.0,48.4 151.3,75.3 154.8,103.8 151.3,132.3 141.0,159.2 124.5,182.8" fill="url(#mxSide)" opacity="0.99"><animate attributeName="points" dur="10s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.22;.30;.46;.54;.70;.78;1" keySplines=".42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1" values="36.8,103.8 124.5,24.8 141.0,48.4 151.3,75.3 154.8,103.8 151.3,132.3 141.0,159.2 124.5,182.8;36.8,103.8 124.5,24.8 141.0,48.4 151.3,75.3 154.8,103.8 151.3,132.3 141.0,159.2 124.5,182.8;39.8,38.2 153.8,38.2 153.8,66.2 153.8,94.2 95.8,94.2 95.8,125.2 95.8,156.2 39.8,156.2;39.8,38.2 153.8,38.2 153.8,66.2 153.8,94.2 95.8,94.2 95.8,125.2 95.8,156.2 39.8,156.2;154.8,155.8 140.8,103.8 102.8,65.8 50.8,51.8 50.8,103.8 76.8,110.8 95.8,129.8 102.8,155.8;154.8,155.8 140.8,103.8 102.8,65.8 50.8,51.8 50.8,103.8 76.8,110.8 95.8,129.8 102.8,155.8;36.8,103.8 124.5,24.8 141.0,48.4 151.3,75.3 154.8,103.8 151.3,132.3 141.0,159.2 124.5,182.8;36.8,103.8 124.5,24.8 141.0,48.4 151.3,75.3 154.8,103.8 151.3,132.3 141.0,159.2 124.5,182.8"/></polygon><polygon points="35.4,101.9 123.1,22.9 139.6,46.5 149.9,73.4 153.4,101.9 149.9,130.4 139.6,157.3 123.1,180.9" fill="url(#mxSide)" opacity="0.99"><animate attributeName="points" dur="10s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.22;.30;.46;.54;.70;.78;1" keySplines=".42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1" values="35.4,101.9 123.1,22.9 139.6,46.5 149.9,73.4 153.4,101.9 149.9,130.4 139.6,157.3 123.1,180.9;35.4,101.9 123.1,22.9 139.6,46.5 149.9,73.4 153.4,101.9 149.9,130.4 139.6,157.3 123.1,180.9;37.9,37.1 151.9,37.1 151.9,65.1 151.9,93.1 93.9,93.1 93.9,124.1 93.9,155.1 37.9,155.1;37.9,37.1 151.9,37.1 151.9,65.1 151.9,93.1 93.9,93.1 93.9,124.1 93.9,155.1 37.9,155.1;153.4,153.9 139.4,101.9 101.4,63.9 49.4,49.9 49.4,101.9 75.4,108.9 94.4,127.9 101.4,153.9;153.4,153.9 139.4,101.9 101.4,63.9 49.4,49.9 49.4,101.9 75.4,108.9 94.4,127.9 101.4,153.9;35.4,101.9 123.1,22.9 139.6,46.5 149.9,73.4 153.4,101.9 149.9,130.4 139.6,157.3 123.1,180.9;35.4,101.9 123.1,22.9 139.6,46.5 149.9,73.4 153.4,101.9 149.9,130.4 139.6,157.3 123.1,180.9"/></polygon><polygon points="36.5,103.5 124.2,24.5 140.7,48.1 151.0,75.0 154.5,103.5 151.0,132.0 140.7,158.9 124.2,182.5" fill="#3d1e02" opacity="0.5" filter="url(#mxAo)"><animate attributeName="points" dur="10s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.22;.30;.46;.54;.70;.78;1" keySplines=".42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1" values="36.5,103.5 124.2,24.5 140.7,48.1 151.0,75.0 154.5,103.5 151.0,132.0 140.7,158.9 124.2,182.5;36.5,103.5 124.2,24.5 140.7,48.1 151.0,75.0 154.5,103.5 151.0,132.0 140.7,158.9 124.2,182.5;38.5,39.5 152.5,39.5 152.5,67.5 152.5,95.5 94.5,95.5 94.5,126.5 94.5,157.5 38.5,157.5;38.5,39.5 152.5,39.5 152.5,67.5 152.5,95.5 94.5,95.5 94.5,126.5 94.5,157.5 38.5,157.5;154.5,155.5 140.5,103.5 102.5,65.5 50.5,51.5 50.5,103.5 76.5,110.5 95.5,129.5 102.5,155.5;154.5,155.5 140.5,103.5 102.5,65.5 50.5,51.5 50.5,103.5 76.5,110.5 95.5,129.5 102.5,155.5;36.5,103.5 124.2,24.5 140.7,48.1 151.0,75.0 154.5,103.5 151.0,132.0 140.7,158.9 124.2,182.5;36.5,103.5 124.2,24.5 140.7,48.1 151.0,75.0 154.5,103.5 151.0,132.0 140.7,158.9 124.2,182.5"/></polygon><polygon points="34.0,100.0 121.7,21.0 138.2,44.6 148.5,71.5 152.0,100.0 148.5,128.5 138.2,155.4 121.7,179.0" fill="url(#mxFace)" stroke="url(#mxBevel)" stroke-width="2.6" stroke-linejoin="round"><animate attributeName="points" dur="10s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.22;.30;.46;.54;.70;.78;1" keySplines=".42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1" values="34.0,100.0 121.7,21.0 138.2,44.6 148.5,71.5 152.0,100.0 148.5,128.5 138.2,155.4 121.7,179.0;34.0,100.0 121.7,21.0 138.2,44.6 148.5,71.5 152.0,100.0 148.5,128.5 138.2,155.4 121.7,179.0;36.0,36.0 150.0,36.0 150.0,64.0 150.0,92.0 92.0,92.0 92.0,123.0 92.0,154.0 36.0,154.0;36.0,36.0 150.0,36.0 150.0,64.0 150.0,92.0 92.0,92.0 92.0,123.0 92.0,154.0 36.0,154.0;152.0,152.0 138.0,100.0 100.0,62.0 48.0,48.0 48.0,100.0 74.0,107.0 93.0,126.0 100.0,152.0;152.0,152.0 138.0,100.0 100.0,62.0 48.0,48.0 48.0,100.0 74.0,107.0 93.0,126.0 100.0,152.0;34.0,100.0 121.7,21.0 138.2,44.6 148.5,71.5 152.0,100.0 148.5,128.5 138.2,155.4 121.7,179.0;34.0,100.0 121.7,21.0 138.2,44.6 148.5,71.5 152.0,100.0 148.5,128.5 138.2,155.4 121.7,179.0"/></polygon><g clip-path="url(#mxClip)"><g opacity=".5"><polygon points="32.7,98.3 120.4,19.3 136.9,42.9 147.2,69.8 150.7,98.3 147.2,126.8 136.9,153.7 120.4,177.3" fill="none" stroke="#fffbe6" stroke-width="1.5" stroke-linejoin="round"><animate attributeName="points" dur="10s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.22;.30;.46;.54;.70;.78;1" keySplines=".42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1" values="32.7,98.3 120.4,19.3 136.9,42.9 147.2,69.8 150.7,98.3 147.2,126.8 136.9,153.7 120.4,177.3;32.7,98.3 120.4,19.3 136.9,42.9 147.2,69.8 150.7,98.3 147.2,126.8 136.9,153.7 120.4,177.3;34.7,34.3 148.7,34.3 148.7,62.3 148.7,90.3 90.7,90.3 90.7,121.3 90.7,152.3 34.7,152.3;34.7,34.3 148.7,34.3 148.7,62.3 148.7,90.3 90.7,90.3 90.7,121.3 90.7,152.3 34.7,152.3;150.7,150.3 136.7,98.3 98.7,60.3 46.7,46.3 46.7,98.3 72.7,105.3 91.7,124.3 98.7,150.3;150.7,150.3 136.7,98.3 98.7,60.3 46.7,46.3 46.7,98.3 72.7,105.3 91.7,124.3 98.7,150.3;32.7,98.3 120.4,19.3 136.9,42.9 147.2,69.8 150.7,98.3 147.2,126.8 136.9,153.7 120.4,177.3;32.7,98.3 120.4,19.3 136.9,42.9 147.2,69.8 150.7,98.3 147.2,126.8 136.9,153.7 120.4,177.3"/></polygon></g></g><g clip-path="url(#mxClip)" opacity=".8"><rect x="-100" y="0" width="76" height="200" fill="url(#mxSheen)" transform="rotate(20 100 100)"><animateTransform attributeName="transform" type="translate" dur="10s" repeatCount="indefinite" values="0 0;0 0;330 0;330 0" keyTimes="0;.52;.76;1"/></rect></g><g opacity="0"><animate attributeName="opacity" dur="10s" repeatCount="indefinite" values="0;0;0;0;0;0;1;0" keyTimes="0;.22;.30;.46;.54;.70;.78;1"/><path d="M34 194 L152 194" stroke="#63d982" stroke-width="3.2" stroke-linecap="round"/><path d="M34 188 v12 M152 188 v12" stroke="#63d982" stroke-width="3.2" stroke-linecap="round"/><path d="M34 100 L34 194" stroke="#63d982" stroke-width="1.5" stroke-dasharray="4 5" opacity=".75"/></g></g>';
+  var reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  function staticize(s) { return s.replace(/<animate[A-Za-z]*[^>]*\/>/g, ''); }
+  function icon(size, cls) {
+    var body = reduce ? staticize(INNER) : INNER;
+    return '<svg class="' + (cls || '') + '" width="' + size + '" height="' + size + '" viewBox="0 0 200 200" '
+      + 'role="img" aria-label="أشكال الصاج: مسلوب وصاج متطابق وكوع" focusable="false">' + body + '</svg>';
+  }
+  var st = document.createElement('style');
+  st.textContent = '#hero{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 0 14px}'
+    + '#hero .hName{font:800 19px Tahoma,sans-serif;color:var(--ink);letter-spacing:.2px}'
+    + '#hero .hSub{font:600 12.5px Tahoma,sans-serif;color:var(--mute)}'
+    + '#hero .hIcon{filter:drop-shadow(0 10px 16px rgba(0,0,0,.35))}'
+    + '#verChip{display:inline-block;margin-inline-start:8px;font:700 11px Tahoma,sans-serif;color:var(--mute);'
+    + 'background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:2px 8px;vertical-align:middle}'
+    + '#splash{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;align-items:center;justify-content:center;'
+    + 'gap:12px;background:radial-gradient(circle at 50% 38%,#1b4d7d 0%,#0d2a4a 58%,#06111f 100%);'
+    + 'transition:opacity .45s ease;text-align:center;padding:24px}'
+    + '#splash:before{content:"";position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(rgba(125,180,230,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(125,180,230,.07) 1px,transparent 1px);background-size:26px 26px}'
+    + '#splash>*{position:relative}'
+    + '#splash.out{opacity:0;pointer-events:none}'
+    + '#splash .sName{font:800 24px Tahoma,sans-serif;color:#eaf3ff}'
+    + '#splash .sSub{font:600 13px Tahoma,sans-serif;color:#9db9d4;margin-top:-6px}'
+    + '#splash .sSig{font:700 12.5px Tahoma,sans-serif;color:#ffd23f;margin-top:6px}'
+    + '#splash .sVer{font:700 11px Tahoma,sans-serif;color:#9db9d4;background:rgba(255,255,255,.06);'
+    + 'border:1px solid rgba(157,185,212,.35);border-radius:999px;padding:3px 10px}'
+    + '#splash .sGo{margin-top:14px;background:#ffd23f;color:#0a213a;border:0;border-radius:999px;'
+    + 'padding:12px 42px;font:800 16px Tahoma,sans-serif;box-shadow:0 8px 20px rgba(0,0,0,.4);cursor:pointer}'
+    + '#splash .sGo:active{transform:translateY(1px)}';
+  document.head.appendChild(st);
+
+  var hero = document.getElementById('hero');
+  if (hero) {
+    hero.innerHTML = icon(128, 'hIcon') + '<div class="hName">حاسبة المعلم</div>'
+      + '<div class="hSub">فرد الصاج · الأشكال الهندسية · الأوزان</div>';
+  }
+  var hd = document.querySelector('header');
+  if (hd && !document.getElementById('verChip')) {
+    var chip = document.createElement('span');
+    chip.id = 'verChip';
+    chip.textContent = 'الإصدار ' + VERAR;
+    hd.appendChild(chip);
+  }
+  var SKEY = 'hm_splash_' + VER, done = false;
+  function closeSplash() {
+    if (done) return; done = true;
+    var d = document.getElementById('splash');
+    if (!d) return;
+    try { localStorage.setItem(SKEY, '1'); } catch (e) {}
+    d.classList.add('out');
+    setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 500);
+  }
+  function buildSplash() {
+    var d = document.createElement('div');
+    d.id = 'splash';
+    d.setAttribute('role', 'dialog');
+    d.setAttribute('aria-label', 'شاشة الترحيب');
+    d.innerHTML = icon(170, 'sIcon') + '<div class="sName">حاسبة المعلم</div>'
+      + '<div class="sSub">فرد الصاج والأشكال الهندسية</div>'
+      + '<div class="sSig">تصميم وتطوير أحمد حنفي</div>'
+      + '<div class="sVer">الإصدار ' + VERAR + '</div>'
+      + '<button class="sGo" type="button">ابدأ</button>';
+    document.body.appendChild(d);
+    d.querySelector('.sGo').addEventListener('click', closeSplash);
+    d.addEventListener('click', function (e) { if (e.target === d) closeSplash(); });
+    return d;
+  }
+  var seen = false;
+  try { seen = localStorage.getItem(SKEY) === '1'; } catch (e) {}
+  if (!seen) buildSplash();
+  window.__MORPH = { version: VER, versionLabel: VERAR, iconId: 'heroIcon', splashId: 'splash', reduced: reduce, close: closeSplash };
+})();
+
+// ===== v14b: "what's new" + support sheets (no phone/telegram values until Main confirms) =====
+(function () {
+  var st = document.createElement('style');
+  st.textContent =
+    '#moreRow{display:flex;gap:8px;margin:14px 2px 6px}'
+    + '#moreRow button{flex:1;background:var(--card);color:var(--ink);border:1px solid var(--line);'
+    + 'border-radius:14px;padding:11px 8px;font:700 13px Tahoma,sans-serif;cursor:pointer}'
+    + '#moreRow button:active{background:var(--hlbg)}'
+    + '.hSheet{position:fixed;inset:0;z-index:80;background:rgba(4,12,22,.72);display:flex;align-items:flex-end;'
+    + 'justify-content:center;padding:0}'
+    + '.hSheet .card2{position:relative;background:var(--card);color:var(--ink);width:100%;max-width:560px;max-height:84vh;overflow:auto;'
+    + 'border-radius:20px 20px 0 0;padding:18px 16px 26px;direction:rtl;box-shadow:0 -12px 34px rgba(0,0,0,.5);'
+    + 'animation:hsUp .28s ease}'
+    + '@keyframes hsUp{from{transform:translateY(26px);opacity:.6}to{transform:none;opacity:1}}'
+    + '.hSheet h3{margin:0 0 12px;font:800 17px Tahoma,sans-serif;color:var(--acc)}'
+    + '.hSheet .x{position:absolute;top:14px;left:14px;background:var(--soft);color:var(--ink);border:1px solid var(--line);'
+    + 'border-radius:999px;width:34px;height:34px;font:700 16px Tahoma,sans-serif;cursor:pointer}'
+    + '.hSheet ul{margin:0;padding-inline-start:18px;line-height:1.85;font:600 13.5px Tahoma,sans-serif}'
+    + '.hSheet li{margin-bottom:4px}'
+    + '.hSheet .lnk{direction:rtl;display:flex;align-items:center;gap:10px;background:var(--soft);border:1px solid var(--line);'
+    + 'border-radius:14px;padding:12px;margin-bottom:9px;text-decoration:none;color:var(--ink);font:700 14px Tahoma,sans-serif}'
+    + '.hSheet .lnk i{font-style:normal;display:inline-flex;width:22px;height:22px;color:var(--acc)}'
+    + '.hSheet .lnk small{display:block;font:600 11.5px Tahoma,sans-serif;color:var(--mute);margin-top:2px;direction:ltr;text-align:right}'
+    + '.hSheet .soon{opacity:.6}'
+    + '@media (prefers-reduced-motion: reduce){.hSheet .card2{animation:none}}';
+  document.head.appendChild(st);
+
+  var FB = 'https://www.facebook.com/share/1U4yKNWrGT/';
+  var TG = 'https://t.me/SanTo0oX';
+
+  function sheet(id, title, bodyHtml) {
+    var old = document.getElementById(id);
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    var d = document.createElement('div');
+    d.id = id; d.className = 'hSheet';
+    d.innerHTML = '<div class="card2"><button class="x" type="button" aria-label="قفل">✕</button>'
+      + '<h3>' + title + '</h3>' + bodyHtml + '</div>';
+    document.body.appendChild(d);
+    function close() { if (d.parentNode) d.parentNode.removeChild(d); }
+    d.querySelector('.x').addEventListener('click', close);
+    d.addEventListener('click', function (e) { if (e.target === d) close(); });
+    return d;
+  }
+
+  var WHATS_NEW = '<ul>'
+    + '<li>أيقونة ترحيب جديدة مجسمة، بتتحول بين المسلوب والصاج المتطابق والكوع.</li>'
+    + '<li>شاشة ترحيب بتظهر مرة واحدة في كل إصدار، ومعاها زرار ابدأ.</li>'
+    + '<li>إشعار باسم التصميم والمطور بيظهر تحت لما تفتح أي قطعة.</li>'
+    + '<li>رسمة توضيحية لكل وضع في القطع، بتتغير مع الوضع اللي تختاره.</li>'
+    + '<li>تصليح أوضاع ١٨ مدخل في الفهرس كانت بتفتح على وضع غلط.</li>'
+    + '<li>شاشة الجديد في الإصدار وشاشة الدعم والتواصل.</li>'
+    + '</ul>';
+
+  var SUPPORT = ''
+    + '<a class="lnk" href="' + FB + '" target="_blank" rel="noopener"><i><svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20"><path d="M13.5 22v-8h2.7l.4-3.1h-3.1V8.9c0-.9.25-1.5 1.55-1.5H16.7V4.6c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.1H7.3V14h2.7v8z"/></svg></i><span>فيسبوك<small>facebook.com</small></span></a>'
+    + '<a class="lnk" href="' + TG + '" target="_blank" rel="noopener"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M21 3L2.6 10.4l5.2 1.9L18 5.4l-8.6 8.6.3 4.6 2.6-3.1 4.2 2.9z"/></svg></i><span>تليجرام<small>t.me/SanTo0oX</small></span></a>'
+    + '<a class="lnk" href="tel:+201274391504"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h3l2 5-2.2 1.6c.9 3 3.2 5.3 6.2 6.2L16.6 13l5 2v3.2c0 1-.8 1.8-1.8 1.8C11 20 4 13 4 4.8 4 3.8 4.8 3 5.8 3z"/></svg></i><span>تليفون<small>01274391504</small></span></a>'
+    + '<a class="lnk" href="https://wa.me/201274391504" target="_blank" rel="noopener"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M20 12a8 8 0 0 1-11.9 7L4 20l1.1-3.9A8 8 0 1 1 20 12z"/><path d="M9 9.2c0 3 2.3 5.3 5.3 5.3" stroke-linecap="round"/></svg></i><span>واتساب<small>01274391504</small></span></a>'
+    + '<p style="font:600 12.5px Tahoma,sans-serif;color:var(--mute);line-height:1.7;margin:10px 2px 0">'
+    + 'لو عندك سؤال أو ملاحظة على أي قطعة أو أي رقم طلع غلط، ابعتلي وهعدله.</p>';
+
+  function wire() {
+    var home = document.getElementById('v-home');
+    if (!home || document.getElementById('moreRow')) return;
+    var grid = home.querySelector('.grid');
+    var row = document.createElement('div');
+    row.id = 'moreRow';
+    row.innerHTML = '<button type="button" id="btnNew">الجديد في الإصدار</button>'
+      + '<button type="button" id="btnSupport">الدعم والتواصل</button>';
+    if (grid && grid.parentNode) grid.parentNode.insertBefore(row, grid.nextSibling);
+    else home.appendChild(row);
+    row.querySelector('#btnNew').addEventListener('click', function () { sheet('sheetNew', 'الجديد في الإصدار ١٤٫٢', WHATS_NEW); });
+    row.querySelector('#btnSupport').addEventListener('click', function () { sheet('sheetSup', 'الدعم والتواصل', SUPPORT); });
+    var chip = document.getElementById('verChip');
+    if (chip) { chip.style.cursor = 'pointer'; chip.addEventListener('click', function () { sheet('sheetNew', 'الجديد في الإصدار ١٤٫٢', WHATS_NEW); }); }
+  }
+  wire();
+  window.__SHEETS = { whatsNew: WHATS_NEW.length, support: SUPPORT.length, fb: FB, tg: TG };
+})();
+
+// ===== v14b (2): drawings for the remaining mode screens =====
+(function () {
+  var M = window.__SKETCH;
+  if (!M || !M.map) return;
+  var S = '#263238', F = '#cfd8dc', A = '#e8590c', BL = '#1b5d99';
+  function lab(x, y, t, c) { return '<text x="' + x + '" y="' + y + '" font-size="12.5" font-weight="700" text-anchor="middle" fill="' + (c || A) + '">' + t + '</text>'; }
+  function dim(x1, y1, x2, y2) { return '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="' + A + '" stroke-width="1.2" stroke-dasharray="4 3"/>'; }
+  function P(d, f) { return '<path d="' + d + '" fill="' + (f || F) + '" stroke="' + S + '" stroke-width="2" stroke-linejoin="round"/>'; }
+  function L(d, w) { return '<path d="' + d + '" fill="none" stroke="' + S + '" stroke-width="' + (w || 2) + '" stroke-linejoin="round"/>'; }
+  function D(d) { return '<path d="' + d + '" fill="none" stroke="' + A + '" stroke-width="1.3"/>'; }
+  function reg(n, cx, cy, r, rot) {
+    var p = [], i, a;
+    for (i = 0; i < n; i++) {
+      a = (rot || -Math.PI / 2) + i * 2 * Math.PI / n;
+      p.push((cx + r * Math.cos(a)).toFixed(1) + ' ' + (cy + r * Math.sin(a)).toFixed(1));
+    }
+    return 'M' + p.join(' L') + ' Z';
+  }
+
+  var MORE = {
+    // ===== gm: هندسة =====
+    gm: {
+      sss: P('M60 150 L240 150 L150 42 Z') + lab(150, 175, 'الضلع c') + lab(96, 92, 'b') + lab(204, 92, 'a'),
+      sas: P('M60 150 L240 150 L196 46 Z') + D('M108 150 A48 48 0 0 0 84 116') + lab(128, 138, 'الزاوية') + lab(150, 175, 'الضلعان a و b'),
+      asa: P('M60 150 L240 150 L150 44 Z') + D('M104 150 A44 44 0 0 0 74 118') + D('M196 150 A44 44 0 0 1 226 118') + lab(150, 175, 'القاعدة والزاويتين'),
+      rt: P('M70 145 L230 145 L70 50 Z') + L('M70 128 H87 V145', 1.4) + lab(150, 170, 'ضلعي القائمة'),
+      rh: P('M70 145 L230 145 L70 50 Z') + L('M70 128 H87 V145', 1.4) + lab(160, 108, 'الوتر', BL) + lab(150, 170, 'ضلع + وتر'),
+      pg: P(reg(6, 150, 95, 62)) + lab(150, 175, 'مضلع منتظم — من طول الضلع'),
+      rs: P('M59.8 85.2 A96 96 0 0 1 240.2 85.2 L200.7 99.5 A54 54 0 0 0 99.3 99.5 Z')
+        + lab(150, 60, 'R', BL) + lab(150, 112, 'r', BL)
+        + lab(150, 172, 'قطاع حلقة — زاوية + نصف قطرين'),
+      tz: P('M70 145 L230 145 L192 55 L108 55 Z') + lab(150, 172, 'شبه منحرف — القاعدتين والارتفاع'),
+      cl: '<ellipse cx="80" cy="95" rx="20" ry="44" fill="none" stroke="' + S + '" stroke-width="2"/>'
+        + '<ellipse cx="115" cy="95" rx="20" ry="44" fill="none" stroke="' + S + '" stroke-width="2"/>'
+        + '<ellipse cx="150" cy="95" rx="20" ry="44" fill="none" stroke="' + S + '" stroke-width="2"/>'
+        + '<ellipse cx="185" cy="95" rx="20" ry="44" fill="none" stroke="' + S + '" stroke-width="2"/>'
+        + '<ellipse cx="220" cy="95" rx="20" ry="44" fill="none" stroke="' + S + '" stroke-width="2"/>'
+        + lab(150, 172, 'لولب — القطر والخطوة')
+    },
+
+    // ===== xr: انتقالات مستطيل =====
+    xr: {
+      or: P('M92 148 L56 58 A94 24 0 0 1 244 58 L208 148 Z') + L('M92 148 H208')
+        + lab(150, 32, 'مستطيل تحت ← بيضاوي فوق') + lab(150, 172, 'a × b  /  D'),
+      tw: P('M78 148 H178 L222 52 H122 Z') + D('M78 148 L122 52') + D('M178 148 L222 52')
+        + lab(150, 172, 'مستطيل لمستطيل — إزاحة اللف'),
+      te: P('M58 148 V96 H196 V66 L244 82 V148 Z') + lab(150, 172, 'كوع مستطيل — الفوهة العليا مايلة')
+    },
+
+    // ===== rm: سقف / ميزاب / مموج =====
+    rm: {
+      rf: P('M52 148 L150 44 L248 148 Z') + L('M52 148 H248') + D('M150 44 V148')
+        + lab(150, 172, 'سقف — الميل وطول الجمالون'),
+      gt: P('M78 64 A72 72 0 0 0 222 64 L222 76 A60 60 0 0 1 78 76 Z') + L('M78 64 H222', 1.6)
+        + lab(150, 178, 'ميزاب نصف دايرة'),
+      cr: L('M48 118 q26 -46 52 0 t52 0 t52 0 t52 0', 2.2) + L('M48 132 q26 -46 52 0 t52 0 t52 0 t52 0', 1.6)
+        + lab(150, 172, 'صاج مموج — طول الفرد')
+    },
+
+    // ===== fm: إطارات =====
+    fm: {
+      rc: P('M64 44 H236 V148 H64 Z') + P('M104 74 H196 V118 H104 Z', '#eef2f4')
+        + D('M64 44 L104 74 M236 44 L196 74 M64 148 L104 118 M236 148 L196 118')
+        + lab(150, 172, 'إطار مستطيل — القطع ٤٥°'),
+      pg: P(reg(6, 150, 96, 62)) + P(reg(6, 150, 96, 34), '#eef2f4')
+        + D('M150 34 L150 62 M212 96 L184 96 M181 148 L167 126 M119 148 L133 126 M88 96 L116 96 M119 44 L133 66')
+        + lab(150, 178, 'إطار مضلع'),
+      ca: P('M70 148 H206 L246 60 H110 Z') + P('M104 128 H178 L198 84 H124 Z', '#eef2f4')
+        + D('M70 148 L104 128 M206 148 L178 128 M246 60 L198 84 M110 60 L124 84')
+        + lab(150, 172, 'إطار بزاوية أي')
+    },
+
+    // ===== ar: أقواس =====
+    ar: {
+      cs: L('M52 128 A98 98 0 0 1 248 128', 2.2) + L('M52 128 H248', 1.6)
+        + D('M150 128 V44') + lab(162, 90, 'السهم', BL) + lab(150, 172, 'قوس من الوتر والسهم'),
+      ra: P('M150 146 L64 146 A92 92 0 0 1 210 96 Z') + D('M104 146 A46 46 0 0 0 130 112')
+        + lab(120, 136, 'الزاوية') + lab(150, 174, 'قطاع — نصف القطر والزاوية'),
+      dv: '<circle cx="150" cy="95" r="62" fill="' + F + '" stroke="' + S + '" stroke-width="2"/>'
+        + D('M150 33 V157 M88 95 H212 M106 51 L194 139 M194 51 L106 139')
+        + lab(150, 178, 'دايرة مقسمة — عدد الأجزاء')
+    },
+
+    // ===== wt: مقاطع حديد =====
+    wt: {
+      angle: P('M92 42 H132 V128 H222 V166 H92 Z') + lab(150, 182, 'زاوية — a × b × t'),
+      channel: P('M84 42 H124 V128 H182 V42 H222 V166 H84 Z') + lab(150, 182, 'مجرى U — b × h × t'),
+      ibeam: P('M80 42 H220 V76 H172 V132 H220 V166 H80 V132 H128 V76 H80 Z') + lab(150, 182, 'عارضة I — h × b × t'),
+      flat: P('M62 74 H238 V118 H62 Z') + lab(150, 182, 'حديد شريط — العرض × السمك'),
+      square: P('M108 52 H192 V140 H108 Z') + lab(150, 182, 'سيخ مربع — الضلع'),
+      hex: P(reg(6, 150, 96, 52)) + lab(150, 182, 'سيخ سداسي — الضلع')
+    },
+
+    // ===== cc: فرد مخروط / هرم =====
+    cc: {
+      co: P('M150 158 L58 44 A120 120 0 0 1 242 44 Z') + D('M150 158 L150 30')
+        + lab(150, 178, 'فرد مخروط — قطاع بنصف قطر مائل'),
+      py: P('M150 38 L59.9 103.1 L116 144.6 L184 144.6 L240.1 103.1 Z')
+        + D('M150 38 L116 144.6 M150 38 L184 144.6')
+        + lab(150, 176, 'فرد هرم — مثلثات من الرأس')
+    },
+
+    // ===== yy: بنطلون / تي =====
+    yy: {
+      br: L('M46 104 H146 M146 104 L232 56 M146 104 L232 152', 13) + L('M146 104 L232 56 M146 104 L232 152', 1.6)
+        + D('M46 104 H232') + lab(150, 178, 'بنطلون — الأساسية والفرعين'),
+      tw: L('M150 40 V150', 13) + L('M52 95 H248', 11) + D('M52 95 H248') + D('M150 40 V150')
+        + lab(150, 178, 'فرعين متقابلين — صليب')
+    },
+
+    // ===== ep: بيضاوي =====
+    ep: {
+      el: P('M84 60 H216 V150 H84 Z') + '<ellipse cx="150" cy="60" rx="66" ry="24" fill="#eef2f4" stroke="' + S + '" stroke-width="2" transform="rotate(-16 150 60)"/>'
+        + lab(150, 176, 'ماسورة مقطوعة مايل — بيضاوي حقيقي'),
+      ov: P('M84 60 H216 A36 36 0 0 1 216 132 H84 A36 36 0 0 1 84 60 Z') + D('M84 60 H216 M84 132 H216')
+        + lab(150, 172, 'ماسورة أوفال — نصفين دايرة وجانبين')
+    },
+
+    // ===== ro: مستطيل ↔ دايرة =====
+    ro: {
+      rr: P('M92 150 L92 150 H208 L244 62 A94 22 0 0 0 56 62 Z') + L('M92 150 H208')
+        + lab(150, 176, 'مستطيل تحت ← دايرة فوق'),
+      ro: P('M88 66 A62 16 0 0 0 212 66 L244 148 A94 20 0 0 1 56 148 Z') + L('M56 148 A94 20 0 0 0 244 148', 1.6)
+        + lab(150, 176, 'دايرة تحت ← بيضاوي فوق')
+    },
+
+    // ===== pg: مضلع =====
+    pg: {
+      '3': P(reg(3, 150, 100, 66)) + lab(150, 178, 'مثلث متساوي الأضلاع'),
+      '5': P(reg(5, 150, 98, 64)) + lab(150, 178, 'خماسي منتظم'),
+      '6': P(reg(6, 150, 96, 62)) + lab(150, 178, 'سداسي منتظم'),
+      '8': P(reg(8, 150, 96, 62)) + lab(150, 178, 'ثماني منتظم'),
+      '10': P(reg(10, 150, 96, 62)) + lab(150, 178, 'عشاري منتظم'),
+      '12': P(reg(12, 150, 96, 62)) + lab(150, 178, 'اثنا عشري منتظم')
+    }
+  };
+
+  Object.keys(MORE).forEach(function (v) {
+    M.map[v] = MORE[v];
+    M.wire(v);
+  });
+  window.__SKETCH2 = { views: Object.keys(MORE), modes: Object.keys(MORE).reduce(function (n, k) { return n + Object.keys(MORE[k]).length; }, 0) };
+})();
+
+// ===== v14b (3): the field label follows the selected mode =====
+(function () {
+  var map = window.__SKETCH && window.__SKETCH.map;
+  if (!map) return;
+  var stats = { views: 0, rows: 0, changed: 0, hidden: 0 };
+  // rows that only make sense in some modes but carry a single label variant
+  var HIDE = { bd: { an: ['bd_d'], ts: ['bd_d'], gs: ['bd_d'], dp: ['bd_d'] } };
+
+  function fix(view) {
+    var sec = document.getElementById('v-' + view);
+    if (!sec) return;
+    var sel = sec.querySelector('select');
+    if (!sel) return;
+    var n = sel.options.length, idx = sel.selectedIndex < 0 ? 0 : sel.selectedIndex;
+    Array.prototype.forEach.call(sec.querySelectorAll('input'), function (inp) {
+      var lab = sec.querySelector('label[for="' + inp.id + '"]');
+      if (!lab) return;
+      if (!lab.hasAttribute('data-full')) { lab.setAttribute('data-full', lab.textContent); stats.rows++; }
+      var full = lab.getAttribute('data-full');
+      var parts = full.split(' / ');
+      var row = inp.parentElement;
+      var hm = HIDE[view] && HIDE[view][sel.value];
+      var forceHide = !!(hm && hm.indexOf(inp.id) >= 0);
+      if (parts.length !== n) {
+        lab.textContent = full;
+        if (row) row.style.display = forceHide ? 'none' : '';
+        if (forceHide) stats.hidden++;
+        return;
+      }
+      var t = (parts[idx] || '').trim();
+      var hide = (t === '-' || t === '');
+      if (forceHide) hide = true;
+      if (row) row.style.display = hide ? 'none' : '';
+      lab.textContent = hide ? parts[0] : t;
+      if (hide) stats.hidden++; else if (t !== full) stats.changed++;
+    });
+  }
+
+  function wire(view) {
+    var sec = document.getElementById('v-' + view);
+    if (!sec) return;
+    var sel = sec.querySelector('select');
+    if (!sel) return;
+    if (!sel.getAttribute('data-lb')) {
+      sel.setAttribute('data-lb', '1');
+      sel.addEventListener('change', function () { fix(view); });
+    }
+    stats.views++;
+    fix(view);
+  }
+
+  Object.keys(map).forEach(wire);
+  var _showL = show;
+  show = function (v) { _showL(v); if (map[v]) fix(v); };
+  window.__LABELFIX = stats;
+})();
+
 if ('serviceWorker' in navigator) {
   var hadCtl = !!navigator.serviceWorker.controller, reloaded = false;
   navigator.serviceWorker.addEventListener('controllerchange', function () { if (hadCtl && !reloaded) { reloaded = true; location.reload(); } });
