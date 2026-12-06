@@ -2710,6 +2710,7 @@ if (typeof module !== 'undefined') module.exports = S6;
 
 // status: b = built, n = not built yet, o = out of scope (reason in 5th field)
 var CATALOG = [
+['قص وزوايا', 'قص بزاوية (خوصة، كمرة، كمرة U، علبة، زاوية، كمرة IP)', 'b', 'acut'],
 ['كريتال (أبواب وشبابيك وسور)', 'باب درفة — قضبان', 'b', 'dr1'],
 ['كريتال (أبواب وشبابيك وسور)', 'باب درفة — قضبان ووسّاطة', 'b', 'dr2'],
 ['كريتال (أبواب وشبابيك وسور)', 'باب درفة — قضبان وسكرول أعلى', 'b', 'dr3'],
@@ -3239,7 +3240,47 @@ var CRIT = (function () {
     e.wTr = o.tthk > 0 ? e.treads * B * (g + nos) * o.tthk * 7.85e-6 : null;
     return e;
   }
-  return { profW: profW, door: door, stairs: stairs, scrollLen: scrollLen, r1: r1 };
+
+  function angleCut(o) {
+    var e = { err: null, faces: [] }, phi = o.phi, r = Math.PI / 180;
+    if (!(phi > 0) || phi > 90) { e.err = 'زاوية القطع لازم تكون بين ١ و ٩٠ درجة.'; return e; }
+    var cot = 1 / Math.tan(phi * r), csc = 1 / Math.sin(phi * r);
+    e.phi = phi; e.perp = 90 - phi; e.saw = 90 - phi; e.cot = cot; e.csc = csc;
+    function A(n, w) { return { name: n, w: w, mode: 'angle', offset: w * cot, len: w * csc }; }
+    function Q(n, w) { return { name: n, w: w, mode: 'square', offset: 0, len: w }; }
+    var sec = o.sec, w = o.w, t = o.t, h = o.h, b = o.b, tw = o.tw, tf = o.tf, a = o.a, f = [];
+    if (sec === 'fl') {
+      if (!(w > 0) || !(t > 0)) { e.err = 'اكتب عرض الخوصة وسماكتها.'; return e; }
+      f = o.face === 't' ? [A('السماكة', t), Q('الوش العريض', w)] : [A('الوش العريض', w), Q('السماكة', t)];
+      e.chamfer = { deg: Math.atan(t / w) * 180 / Math.PI, t: t, w: w }; e.t = t;
+    } else if (sec === 'ch' || sec === 'km' || sec === 'ip') {
+      if (!(h > 0) || !(b > 0) || !(tw > 0) || !(tf > 0)) { e.err = 'اكتب ارتفاع الكمرة وعرض الجناح والسماكات.'; return e; }
+      if (h - 2 * tf <= 0) { e.err = 'سماكة الجناحين أكبر من ارتفاع الكمرة.'; return e; }
+      if (o.face === 'b') f = [A('الجناح (العرض)', b), Q('الويب (السماكة)', tw), A('حرف الجناح (السماكة)', tf)];
+      else f = [A('الويب بكامل الارتفاع', h), A('الويب الصافي بين الجناحين', h - 2 * tf), Q('الجناح (العرض)', b), A('حرف الجناح (السماكة)', tf)];
+      e.chamfer = { deg: Math.atan(tf / b) * 180 / Math.PI, t: tf, w: b }; e.t = tf;
+    } else if (sec === 'bx') {
+      if (!(a > 0) || !(b > 0) || !(t > 0)) { e.err = 'اكتب مقاسات العلبة.'; return e; }
+      f = o.face === 'b' ? [A('الوش التاني', b), Q('الوش الأول', a)] : [A('الوش الأول', a), Q('الوش التاني', b)];
+      e.chamfer = { deg: Math.atan(t / a) * 180 / Math.PI, t: t, w: a }; e.t = t;
+    } else if (sec === 'an') {
+      if (!(a > 0) || !(b > 0) || !(t > 0)) { e.err = 'اكتب ضلعي الزاوية وسماكتها.'; return e; }
+      if (o.face === 'b') f = [A('الضلع التاني', b), Q('الضلع الأول', a), A('سماكة الضلع', t)];
+      else if (o.face === 't') f = [A('سماكة الضلع', t), Q('الضلع الأول', a), Q('الضلع التاني', b)];
+      else f = [A('الضلع الأول', a), Q('الضلع التاني', b), A('سماكة الضلع', t)];
+      e.chamfer = { deg: Math.atan(t / a) * 180 / Math.PI, t: t, w: a }; e.t = t;
+    } else { e.err = 'اختار نوع القطاع.'; return e; }
+    e.sec = sec; e.faces = f; e.main = f[0];
+    var beta = o.beta > 0 && o.beta < 90 ? o.beta : 45;
+    e.bevel = { beta: beta, offset: e.t * Math.tan(beta * r), len: e.t / Math.cos(beta * r) };
+    e.scale = [90, 60, 45, 30].map(function (p) {
+      var c = p === 90 ? 0 : 1 / Math.tan(p * r);
+      return { phi: p, cot: c, csc: 1 / Math.sin(p * r), saw: 90 - p };
+    });
+    return e;
+  }
+
+  return { profW: profW, door: door, stairs: stairs, angleCut: angleCut, scrollLen: scrollLen, r1: r1 };
 })();
 if (typeof module !== 'undefined') module.exports = CRIT;
 
@@ -3706,6 +3747,212 @@ if (typeof module !== 'undefined') module.exports = CRIT;
   window.__CRIT = { engine: CRIT, door: doorCalc, stairs: stairCalc, designs: DESIGNS };
 })();
 
+// ===== v1.1b: قص بزاوية — القطاعات وزاوية الشطف وسلم الزوايا =====
+(function () {
+  var U = UI2;
+  function gv(p, id, dflt) { var el = document.getElementById(p + '_' + id); if (!el) return dflt; var x = num(p + '_' + id); return isNaN(x) ? dflt : x; }
+  function gs(p, id, dflt) { var el = document.getElementById(p + '_' + id); return el ? el.value : dflt; }
+  function hideRow(p, id, hide) { var el = document.getElementById(p + '_' + id); if (!el) return; var row = el.parentElement; if (row) row.style.display = hide ? 'none' : ''; }
+  function fc(x) { return Math.abs(x - Math.round(x)) < 0.05 ? String(Math.round(x)) : f1(x); }
+  function card(t, b) { return '<div class="card"><h2>' + t + '</h2>' + b + '</div>'; }
+  function tbl(head, rows) { return '<table><tr>' + head.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr>' + rows.map(function (r) { return '<tr>' + r.map(function (v) { return '<td>' + v + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>'; }
+
+  var DIMS = {
+    fl: ['w', 't'], ch: ['h', 'b', 'tw', 'tf'], km: ['h', 'b', 'tw', 'tf'], ip: ['h', 'b', 'tw', 'tf'],
+    bx: ['a', 'b', 't'], an: ['a', 'b', 't']
+  };
+  var FACES = {
+    fl: [['w', 'الوش العريض (العرض)'], ['t', 'السماكة']],
+    ch: [['h', 'الويب (الارتفاع)'], ['b', 'الجناح (العرض)']],
+    km: [['h', 'الويب (الارتفاع)'], ['b', 'الجناح (العرض)']],
+    ip: [['h', 'الويب (الارتفاع)'], ['b', 'الجناح (العرض)']],
+    bx: [['a', 'الوش الأول'], ['b', 'الوش التاني']],
+    an: [['a', 'الضلع الأول'], ['b', 'الضلع التاني'], ['t', 'سماكة الضلع']]
+  };
+  var SECNAME = { fl: 'صاج / خوصة', ch: 'كمرة U', km: 'كمرة', ip: 'كمرة IP', bx: 'علبة', an: 'زاوية' };
+
+  function F(id, label, val) { return { id: id, label: label, val: val }; }
+
+  U.defView({
+    id: 'acut', title: 'قص بزاوية',
+    icon: '<path d="M10 62 L10 18 L62 62 Z" fill="none" stroke="var(--o)" stroke-width="3" stroke-linejoin="round"/>'
+      + '<path d="M10 62 L66 62" stroke="var(--o)" stroke-width="2" stroke-dasharray="4 3"/>'
+      + '<path d="M14 58 L26 58" stroke="var(--o)" stroke-width="2"/>',
+    fields: [
+      { id: 'K', label: 'القطاع', opts: [['fl', 'صاج / خوصة'], ['ch', 'كمرة U'], ['km', 'كمرة'], ['bx', 'علبة'], ['an', 'زاوية'], ['ip', 'كمرة IP']], val: 'fl', full: true },
+      F('phi', 'زاوية القطع من محور القطعة (درجة)', 45),
+      { id: 'face', label: 'الوش اللي القطع بيعبره', opts: [['w', 'الوش العريض (العرض)'], ['t', 'السماكة']], val: 'w', full: true },
+      F('w', 'عرض الخوصة / الصاج (مم)', 40), F('t', 'السماكة (مم)', 10),
+      F('h', 'ارتفاع الكمرة (مم)', 200), F('b', 'عرض الجناح / الوش التاني (مم)', 100),
+      F('tw', 'سماكة الويب (مم)', 6), F('tf', 'سماكة الجناح (مم)', 10),
+      F('a', 'الضلع الأول (مم)', 60),
+      F('beta', 'زاوية الشطف بالسماكة (درجة)', 45)
+    ],
+    hint: 'الزاوية بتتقاس من محور القطعة: ٩٠ = قطع مستقيم. القطع مستوي وعمودي على الوش اللي بتختاره. الإزاحة = العرض × ظتا الزاوية، وطول الخط = العرض ÷ جا الزاوية.',
+    diag: '<path d="M70 40 L210 40 L210 62 L92 62 L92 128 L210 128 L210 150 L70 150 Z" fill="#cfd8dc" stroke="#263238" stroke-width="2.6" stroke-linejoin="round"/>'
+      + '<line x1="46" y1="158" x2="166" y2="38" stroke="#e8590c" stroke-width="2.6"/>'
+      + '<path d="M46 158 L86 158" stroke="#1b5d99" stroke-width="1.6" stroke-dasharray="5 3"/>'
+      + '<text x="176" y="176" font-size="13" font-weight="700" fill="#e8590c" text-anchor="middle">الخط المايل = القطع</text>',
+    calc: function (p, out) { acutCalc(p, out); }
+  });
+  document.querySelector('#v-home .grid').appendChild(U.DEF.acut.tile);
+  var tl = U.DEF.acut.tile; tl.onclick = function () { show('acut'); };
+  tl.innerHTML = '<svg viewBox="0 0 80 80"><path d="M10 62 L10 18 L62 62 Z" fill="none" stroke="var(--o)" stroke-width="3" stroke-linejoin="round"/>'
+    + '<path d="M10 62 L66 62" stroke="var(--o)" stroke-width="2" stroke-dasharray="4 3"/></svg><b>قص بزاوية</b><small>زاوية الشطف وسلم الزوايا</small>';
+
+  var src = document.getElementById('acutGo');
+  if (src) src.insertAdjacentHTML('beforebegin', '<p class="note" id="acutSrc" style="display:none"></p>');
+
+  function setFaceOpts(p, sec, keep) {
+    var el = document.getElementById(p + '_face'); if (!el) return;
+    var list = FACES[sec] || FACES.fl, cur = keep || el.value, html = '';
+    list.forEach(function (f) { html += '<option value="' + f[0] + '">' + f[1] + '</option>'; });
+    el.innerHTML = html;
+    var ok = false;
+    for (var i = 0; i < el.options.length; i++) if (el.options[i].value === cur) { el.selectedIndex = i; ok = true; }
+    if (!ok) el.selectedIndex = 0;
+  }
+  function acutRows(p) {
+    var k = gs(p, 'K', 'fl'), dims = DIMS[k] || DIMS.fl;
+    ['w', 't', 'h', 'b', 'tw', 'tf', 'a'].forEach(function (id) { hideRow(p, id, dims.indexOf(id) < 0); });
+    setFaceOpts(p, k);
+  }
+  (function () {
+    var sec = document.getElementById('v-acut');
+    if (sec) sec.querySelectorAll('select').forEach(function (s) { s.addEventListener('change', function () { acutRows('acut'); }); });
+    acutRows('acut');
+    var _sh = show;
+    show = function (v) { _sh(v); if (v === 'acut') acutRows('acut'); };
+  })();
+
+  function cutSvg(p, e) {
+    var items = [], w = e.main.w, run = e.main.offset, pad = Math.max(w * 0.45, 8);
+    if (!(run > w * 0.02)) run = w * 0.02;
+    items.push({ t: 'p', pts: [[-pad, 0], [run + pad, 0], [run + pad, w], [-pad, w]], closed: true, fill: '#dfe8ef', stroke: '#0a213a', sw: 2 });
+    items.push({ t: 'l', x1: 0, y1: 0, x2: run, y2: w, stroke: '#e8590c', sw: 2.6 });
+    items.push({ t: 'l', x1: 0, y1: w + w * 0.16, x2: run, y2: w + w * 0.16, stroke: '#1b5d99', sw: 1.4 });
+    items.push({ t: 'l', x1: 0, y1: w + w * 0.08, x2: 0, y2: w + w * 0.24, stroke: '#1b5d99', sw: 1.4 });
+    items.push({ t: 'l', x1: run, y1: w + w * 0.08, x2: run, y2: w + w * 0.24, stroke: '#1b5d99', sw: 1.4 });
+    items.push({ t: 'x', x: run / 2, y: w + w * 0.42, s: 'الإزاحة ' + fc(e.main.offset) + ' مم', k: 0.9, fill: '#1b5d99' });
+    items.push({ t: 'x', x: -pad * 0.5, y: w * 0.5, s: fc(w), k: 0.9, fill: '#1b5d99' });
+    items.push({ t: 'x', x: run * 0.62, y: w * 0.34, s: f1(e.phi) + '°', k: 1, fill: '#c0392b' });
+    items.push({ t: 'x', x: run * 0.5, y: -w * 0.18, s: 'طول الخط ' + fc(e.main.len) + ' مم', k: 0.85 });
+    return U.drawItems(items, p + 'Svg');
+  }
+
+  function acutCalc(p, out) {
+    var o = {
+      sec: gs(p, 'K', 'fl'), phi: gv(p, 'phi', 45), face: gs(p, 'face', 'w'), beta: gv(p, 'beta', 45),
+      w: gv(p, 'w', 40), t: gv(p, 't', 10), h: gv(p, 'h', 200), b: gv(p, 'b', 100),
+      tw: gv(p, 'tw', 6), tf: gv(p, 'tf', 10), a: gv(p, 'a', 60)
+    };
+    var e = CRIT.angleCut(o);
+    if (e.err) { U.bad(out, e.err); return; }
+    var h = '';
+    h += card('النتيجة', '<div class="res">' +
+      cell('زاوية القطع من المحور', f1(e.phi) + '°', '') +
+      cell('زاوية القطع من العمودي', f1(e.perp) + '°', '') +
+      cell('ضبط المنشار (الدوران)', f1(e.saw) + '°', '', true) +
+      cell('الوش المختار', e.main.name, '') +
+      cell('عرض الوش', fc(e.main.w), 'مم') +
+      cell('الإزاحة على المحور', fc(e.main.offset), 'مم', true) +
+      cell('طول خط القطع', fc(e.main.len), 'مم', true) +
+      cell('زاوية الشطف من القطاع', f2(e.chamfer.deg) + '°', '') +
+      '</div><p class="note">الإزاحة = عرض الوش × ظتا الزاوية = ' + fc(e.main.w) + ' × ' + f2(e.cot) + '. طول الخط = العرض ÷ جا الزاوية = ' + fc(e.main.w) + ' ÷ ' + f2(Math.sin(e.phi * Math.PI / 180)) + '. ضبط المنشار = ٩٠ − زاوية القطع.</p>');
+    h += card('كل أوش القطاع (' + SECNAME[o.sec] + ')', tbl(['الوش', 'عرضه (مم)', 'نوع الخط', 'الإزاحة على المحور (مم)', 'طول الخط (مم)'],
+      e.faces.map(function (f) { return [f.name, fc(f.w), f.mode === 'angle' ? 'مايل' : 'مربع (بعرضه الحقيقي)', f.mode === 'angle' ? fc(f.offset) : '—', fc(f.len)]; }))
+      + '<p class="note">الأوش المايلة هي اللي القطع بيعبرها، فبتاخد إزاحة. الأوش المربعة بتتشوف بعرضها الحقيقي ومفيش عليها إزاحة، وبتتعلم بنفس إزاحة الوش المايل.</p>');
+    h += card('زاوية الشطف', '<div class="res">' +
+      cell('من مقاس القطاع (قطر المستطيل)', f1(e.chamfer.deg) + '°', '', true) +
+      cell('شطف بالسماكة ' + f1(o.beta) + '°', fc(e.bevel.offset) + ' مم', 'إزاحة', true) +
+      '</div><p class="note">التفريق بينهم مهم: <b>زاوية الشطف من القطاع</b> = قوس ظا (السماكة ÷ العرض) (السماكة ' + fc(e.chamfer.t) + ' ÷ العرض ' + fc(e.chamfer.w) + ') — دي زاوية قطر مقطع القطاع نفسه، بتتكتب على القطاع لو بتشطف الركن. <b>الشطف بالسماكة</b> = إزاحة ' + fc(e.chamfer.t) + ' × ظا ' + f1(o.beta) + '° = ' + fc(e.bevel.offset) + ' مم، وطول الوش المايل ' + fc(e.bevel.len) + ' مم — دي للشطف اللي بيمشي في سماكة الصاج.</p>');
+    h += card('سلم الزوايا', tbl(['زاوية القطع', '× ظتا (للإزاحة)', '× ١/جا (للطول)', 'ضبط المنشار'],
+      e.scale.map(function (r) {
+        var on = Math.abs(r.phi - e.phi) < 0.01;
+        return [(on ? '<b style="color:#c07a00">' + r.phi + '° ←</b>' : r.phi + '°'), f2(r.cot), f2(r.csc), f1(r.saw) + '°'];
+      })) + '<p class="note">اضرب عرض الوش في الرقم التاني تطلع الإزاحة، وفي التالت تطلع طول خط القطع. ضبط المنشار هو الدوران اللي بتظبط عليه الماكينة.</p>');
+    var dg = cutSvg(p, e);
+    h += card('رسم الوش والخط', dg.svg + '<p class="note">الأزرق الغامق = الوش اللي بتقطعه، والخط البرتقالي = القطع. المسافة الأفقية تحت هي الإزاحة على محور القطعة.</p>');
+    h += card('خطوات الشغل', '<ol style="margin:0;padding-inline-start:20px;font-size:14.5px;line-height:1.9">'
+      + '<li>علّم على الوش خط القطع: ' + fc(e.main.offset) + ' مم على طول المحور مقابل عرض ' + fc(e.main.w) + ' مم.</li>'
+      + '<li>اضبط المنشار على ' + f1(e.saw) + '° دوران (يعني ' + f1(e.phi) + '° من محور القطعة).</li>'
+      + '<li>اقص على الخط، وراجع طول خط القطع ' + fc(e.main.len) + ' مم.</li>'
+      + '<li>لو القطاع ليه وش مربع (زي جناح الكمرة)، علّم عليه بنفس الإزاحة ' + fc(e.main.offset) + ' مم.</li>'
+      + '<li>راجع بالزاوية على قطر المقطع: ' + f2(e.chamfer.deg) + '°.</li>'
+      + '</ol>');
+    h += '<div class="card"><div class="row2"><button class="btn alt" id="' + p + 'Share">إرسال واتساب</button><button class="btn line" id="' + p + 'Top">فوق</button></div></div>';
+    out.innerHTML = h;
+    var sb = document.getElementById(p + 'Share');
+    if (sb) sb.onclick = function () {
+      window.open('https://wa.me/?text=' + encodeURIComponent('قص بزاوية — ' + SECNAME[o.sec] + '\nالزاوية ' + f1(e.phi) + '° من المحور (منشار ' + f1(e.saw) + '°)\nالوش: ' + e.main.name + ' ' + fc(e.main.w) + ' مم\nالإزاحة ' + fc(e.main.offset) + ' مم، طول الخط ' + fc(e.main.len) + ' مم\nزاوية الشطف من القطاع ' + f2(e.chamfer.deg) + '°\n- تطوير وتصميم: أحمد حنفي'), '_blank');
+    };
+    var tb = document.getElementById(p + 'Top');
+    if (tb) tb.onclick = function () { window.scrollTo({ top: 0, behavior: 'smooth' }); };
+    out.scrollIntoView({ behavior: 'smooth' });
+    return e;
+  }
+
+  // ---------- زر «قص بزاوية» في شاشات الأشكال الموجودة ----------
+  var SKIP = { home: 1, tools: 1, look: 1, settings: 1, support: 1, ix: 1, drlib: 1, sts: 1, acut: 1 };
+  function seed(v) {
+    var sec = document.getElementById('v-' + v), o = {}, labs = {};
+    if (!sec) return;
+    sec.querySelectorAll('.fields input, .fields select').forEach(function (el) {
+      var val = num(el.id);
+      if (isNaN(val)) return;
+      var lab = sec.querySelector('label[for="' + el.id + '"]');
+      o[el.id] = val; labs[el.id] = lab ? lab.textContent.replace(/\s+/g, ' ').trim() : el.id;
+    });
+    var pre = null, note = '', ttl = (window.titles && window.titles[v]) || v;
+    if (v === 'wt' && o.wt_a) {
+      var k = (document.getElementById('wt_K') || {}).value;
+      if (k === 'angle') pre = { K: 'an', a: o.wt_a, b: o.wt_b, t: o.wt_tw };
+      else if (k === 'channel') pre = { K: 'ch', h: o.wt_a, b: o.wt_b, tw: o.wt_tw, tf: o.wt_tf };
+      else if (k === 'ibeam') pre = { K: 'km', h: o.wt_a, b: o.wt_b, tw: o.wt_tw, tf: o.wt_tf };
+      else pre = { K: 'fl', w: o.wt_a, t: o.wt_tw };
+      note = 'المقاسات اتجابت من شاشة «' + ttl + '»: ' + (k === 'angle' ? 'ضلع ' + o.wt_a + ' و' + o.wt_b + ' وسمك ' + o.wt_tw : k === 'channel' || k === 'ibeam' ? 'ارتفاع ' + o.wt_a + ' وجناح ' + o.wt_b + ' وسمك ' + o.wt_tw + ' / ' + o.wt_tf : 'عرض ' + o.wt_a + ' وسمك ' + o.wt_tw) + '. عدّلها لو محتاج.';
+    } else {
+      var arr = Object.keys(o).filter(function (id) { return o[id] > 0; }).map(function (id) { return [id, o[id], labs[id]]; });
+      arr.sort(function (x, y) { return y[1] - x[1]; });
+      if (arr.length >= 2) {
+        pre = { K: 'fl', w: arr[0][1], t: arr[1][1] };
+        note = 'المقاسات اتجابت من شاشة «' + ttl + '»: ' + arr[0][2] + ' = ' + fc(arr[0][1]) + '، ' + arr[1][2] + ' = ' + fc(arr[1][1]) + '. غيّر القطاع أو عدّل المقاسات لو مش هو ده اللي بتقطعه.';
+      } else if (arr.length === 1) {
+        pre = { K: 'fl', w: arr[0][1] };
+        note = 'مقاس واحد اتجاب من شاشة «' + ttl + '»: ' + arr[0][2] + ' = ' + fc(arr[0][1]) + '. كمّل السماكة.';
+      } else {
+        note = 'الشاشة دي مفيهاش مقاسات رقمية، فاكتب مقاسات القطاع هنا.';
+      }
+    }
+    show('acut');
+    if (pre) Object.keys(pre).forEach(function (id) { var el = document.getElementById('acut_' + id); if (el) el.value = pre[id]; });
+    acutRows('acut');
+    var s = document.getElementById('acutSrc');
+    if (s) { s.textContent = note; s.style.display = ''; }
+    var b = document.getElementById('acutGo');
+    if (b) setTimeout(function () { b.click(); }, 30);
+  }
+  function addJump() {
+    (window.views || []).forEach(function (v) {
+      if (SKIP[v] || /^dr[0-9]+$/.test(v)) return;
+      var sec = document.getElementById('v-' + v); if (!sec) return;
+      if (sec.querySelector('[data-acut]')) return;
+      var c = sec.querySelector('.card'); if (!c) return;
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn line'; b.setAttribute('data-acut', '1');
+      b.style.cssText = 'width:100%;margin-top:8px';
+      b.textContent = 'قص بزاوية (نفس مقاسات القطعة دي)';
+      b.onclick = function () { seed(v); };
+      c.appendChild(b);
+    });
+  }
+  addJump();
+  window.__ACUT = { view: 'acut', seed: seed, rows: acutRows, jumps: document.querySelectorAll('[data-acut]').length };
+  var CV = window.__CRIT_VIEWS || [];
+  CV.push({ id: 'acut', kind: 'angle', title: 'قص بزاوية', fields: ['K', 'phi', 'face', 'w', 't', 'h', 'b', 'tw', 'tf', 'a', 'beta'] });
+  window.__CRIT_VIEWS = CV;
+})();
+
 // ===== index screen =====
 (function () {
   var U = UI2, ST = U.ST;
@@ -3799,6 +4046,7 @@ if (typeof module !== 'undefined') module.exports = CRIT;
     dr11: 'باب كريتال درفتين معينات حديد مشغول ابواب',
     dr12: 'باب كريتال درفتين سكرول كامل حديد مشغول ابواب',
     sts: 'سلم حديد مستقيم درج درجات صعاد نشن زاوية قص جنب',
+    acut: 'قص بزاوية زاوية الشطف شطف ميل قطع مايل منشار دوران سلم زوايا خوصة كمرة علبة زاوية قطاع',
   };
   function norm(s) { return String(s).replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').toLowerCase(); }
   function match(hay, q) { var h = norm(hay), nq = norm(q), w = nq.split(/\s+/).filter(Boolean); if (nq.indexOf('لا مركزي') < 0 && nq.indexOf('لامركزي') < 0) h = h.replace(/لا ?مركزي/g, ' '); return w.every(function (x) { return h.indexOf(x) >= 0; }); }
@@ -4274,7 +4522,8 @@ drawEccDiag = function () {
     + '<li>أضفنا القضبان بالمسافة ولا بالعدد، والوسّاطة، وشريط السكرول، واللوحة، والمعينات، والسكرول الكامل.</li>'
     + '<li>أضفنا سلم حديد مستقيم: الصعاد وعمق الدرجة والزاوية وطول الجنب المائل وقائمة القص، بثلاث طرق للحساب.</li>'
     + '<li>أضفنا تحذيرات السلم: ٢ص+ع برة ٦٠٠ لـ ٦٥٠، والصعاد برة ١٥٠ لـ ١٩٠، وأكتر من ١٦ درجة عايزة بسطة.</li>'
-    + '<li>أضفنا تصاميم الباب والسلم في الفهرس والبحث.</li>'
+    + '<li>أضفنا قص بزاوية: زاوية القطع من محور القطاع، والإزاحة وطول خط القطع وضبط المنشار، وزاوية الشطف من مقاس القطاع، وسلم زوايا ٣٠ و٤٥ و٦٠ و٩٠.</li>'
+    + '<li>أضفنا تصاميم الباب والسلم وقص بزاوية في الفهرس والبحث.</li>'
     + '<li>عدلنا الإصدار ل١٫١ وغيرنا نسخة الكاش عشان التحديث يوصل للموبايل.</li>'
     + '</ul>';
 
@@ -4631,7 +4880,17 @@ window.__TEACHING = {"frustum":{"line":"فرد مسلوب مركزي من قطر
     SP: 'نوع قطاع الجنب؛ بيتكتب في قائمة القص',
     TR: 'نوع الدرجة؛ بيتكتب في قائمة القص',
     tthk: 'سمك صاج الدرجة؛ لو صفر مفيش وزن',
-    kgm: 'وزن متر الجنب بالكيلو؛ لو صفر مفيش وزن'
+    kgm: 'وزن متر الجنب بالكيلو؛ لو صفر مفيش وزن',
+    w: 'عرض الخوصة أو الصاج؛ منه بتتحسب الإزاحة وطول خط القطع',
+    t: 'سماكة الصاج أو الخوصة',
+    h: 'ارتفاع الكمرة (طول الويب)',
+    b: 'عرض الجناح للكمرة، أو الوش التاني للعلبة والزاوية',
+    tw: 'سماكة الويب (جسم الكمرة)',
+    tf: 'سماكة الجناح',
+    a: 'الضلع الأول للعلبة أو الزاوية',
+    phi: 'زاوية القطع من محور القطعة؛ ٩٠ معناها قطع مستقيم',
+    face: 'الوش اللي القطع بيعبره؛ بيتغير معاه الوش اللي بياخد إزاحة',
+    beta: 'زاوية الشطف اللي بتمشي في سماكة الصاج'
   };
   var DOUT = ['مقاس الدرفة', 'الفتحة الصافية', 'عدد القضبان والمسافة', 'المفصلات والقفل'];
   var DEXT = ['رسم الباب', 'قائمة القص', 'خطوات الشغل'];
@@ -4642,7 +4901,13 @@ window.__TEACHING = {"frustum":{"line":"فرد مسلوب مركزي من قطر
     }
     var eff = {};
     v.fields.forEach(function (f) { eff[v.id + '_' + f] = TXT[f] || 'بيتحسب مع باقي الخانات.'; });
-    if (v.kind === 'door') {
+    if (v.kind === 'angle') {
+      eff[v.id + '_K'] = 'نوع القطاع؛ بيتغير معاه المقاسات والوش اللي بيتقطع';
+      var SC = { fl: 'صاج / خوصة', ch: 'كمرة U', km: 'كمرة', ip: 'كمرة IP', bx: 'علبة', an: 'زاوية' };
+      var modes = {};
+      Object.keys(SC).forEach(function (k) { modes[k] = { label: SC[k], outputs: ['الإزاحة على المحور', 'طول خط القطع', 'ضبط المنشار', 'زاوية الشطف'] }; });
+      T[v.id] = { line: 'قص بزاوية: من مقاس القطاع وزاوية القطع تطلع الإزاحة وطول خط القطع وضبط المنشار وزاوية الشطف.', effects: eff, outputs: ['الإزاحة على المحور', 'طول خط القطع', 'ضبط المنشار', 'زاوية الشطف'], extras: ['كل أوش القطاع', 'سلم الزوايا', 'خطوات الشغل'], modes: modes };
+    } else if (v.kind === 'door') {
       T[v.id] = { line: v.title + ': مقاس الدرفة والقضبان والمفصلات والقفل، ورسمة وقائمة قص.', effects: eff, outputs: DOUT, extras: DEXT };
     } else {
       T[v.id] = {
@@ -4684,7 +4949,7 @@ window.__TEACHING = {"frustum":{"line":"فرد مسلوب مركزي من قطر
       if (!out) return 'no out box';
       if (out.innerHTML.indexOf('class="err"') >= 0) return 'error box: ' + out.textContent.slice(0, 90);
       if (out.innerHTML.length < 800) return 'output too short';
-      if (out.innerHTML.indexOf('قائمة القص') < 0) return 'no cut list';
+      if (out.innerHTML.indexOf('قائمة القص') < 0 && out.innerHTML.indexOf('سلم الزوايا') < 0 && out.innerHTML.indexOf('خطوات الشغل') < 0) return 'no cut list';
       return '';
     }
     (window.__CRIT.designs || []).forEach(function (d) { var e = calcOne(d.id); chk(!e, d.id + ': ' + e); });
@@ -4704,6 +4969,25 @@ window.__TEACHING = {"frustum":{"line":"فرد مسلوب مركزي من قطر
     chk(hs.indexOf('186.67') >= 0, 'sts riser wrong');
     chk(hs.indexOf('4482.2') >= 0, 'sts stringer wrong');
     chk(hs.indexOf('38.7') >= 0, 'sts angle wrong');
+    // angle cut: every section computes
+    var ac = calcOne('acut'); chk(!ac, 'acut: ' + ac);
+    var ha = document.getElementById('acutOut').innerHTML;
+    chk(ha.indexOf('14.04') >= 0, 'acut chamfer wrong');
+    chk(ha.indexOf('56.6') >= 0, 'acut cut length wrong');
+    chk(ha.indexOf('سلم الزوايا') >= 0, 'acut no angle scale');
+    ['fl', 'ch', 'km', 'ip', 'bx', 'an'].forEach(function (k) {
+      var el = document.getElementById('acut_K'); el.value = k;
+      el.dispatchEvent(new Event('change'));
+      window.show('acut'); document.getElementById('acutGo').click();
+      var o = document.getElementById('acutOut').innerHTML;
+      chk(o.indexOf('class="err"') < 0 && o.indexOf('سلم الزوايا') >= 0, 'acut section ' + k);
+    });
+    chk(document.querySelectorAll('[data-acut]').length > 40, 'carry-over buttons missing: ' + document.querySelectorAll('[data-acut]').length);
+    window.__ACUT.seed('wt');
+    chk(document.getElementById('acut_K').value === 'an', 'seed section wrong');
+    chk(Math.abs(num('acut_a') - 50) < 0.01 && Math.abs(num('acut_t') - 5) < 0.01, 'seed dims wrong');
+    var nsrc = document.getElementById('acutSrc');
+    chk(nsrc && nsrc.style.display !== 'none' && nsrc.textContent.length > 10, 'seed note missing');
     // library grid
     var tiles = document.querySelectorAll('#v-drlib .drgrid .tile');
     chk(tiles.length === 12, 'library tiles: ' + tiles.length);
