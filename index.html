@@ -2710,6 +2710,19 @@ if (typeof module !== 'undefined') module.exports = S6;
 
 // status: b = built, n = not built yet, o = out of scope (reason in 5th field)
 var CATALOG = [
+['كريتال (أبواب وشبابيك وسور)', 'باب درفة — قضبان', 'b', 'dr1'],
+['كريتال (أبواب وشبابيك وسور)', 'باب درفة — قضبان ووسّاطة', 'b', 'dr2'],
+['كريتال (أبواب وشبابيك وسور)', 'باب درفة — قضبان وسكرول أعلى', 'b', 'dr3'],
+['كريتال (أبواب وشبابيك وسور)', 'باب درفة — لوحة في النص', 'b', 'dr4'],
+['كريتال (أبواب وشبابيك وسور)', 'باب درفة — معينات', 'b', 'dr5'],
+['كريتال (أبواب وشبابيك وسور)', 'باب درفة — سكرول كامل', 'b', 'dr6'],
+['كريتال (أبواب وشبابيك وسور)', 'باب درفتين — قضبان', 'b', 'dr7'],
+['كريتال (أبواب وشبابيك وسور)', 'باب درفتين — قضبان ووسّاطة', 'b', 'dr8'],
+['كريتال (أبواب وشبابيك وسور)', 'باب درفتين — قضبان وسكرول أعلى', 'b', 'dr9'],
+['كريتال (أبواب وشبابيك وسور)', 'باب درفتين — لوحة في النص', 'b', 'dr10'],
+['كريتال (أبواب وشبابيك وسور)', 'باب درفتين — معينات', 'b', 'dr11'],
+['كريتال (أبواب وشبابيك وسور)', 'باب درفتين — سكرول كامل', 'b', 'dr12'],
+['لوالب وسلالم', 'سلم حديد مستقيم (صعاد وعمق الدرجة والزاوية وقص الجناب)', 'b', 'sts'],
 ['أسطوانات وماسورات', 'أسطوانة / ماسورة مفرودة', 'b', 'cy'],
 ['أسطوانات وماسورات', 'قطع مائل لماسورة بزاوية واحدة', 'b', 'cut'],
 ['أسطوانات وماسورات', 'ماسورة بقطعين مائلين (دائرة لدائرة بزاوية)', 'b', 'tc'],
@@ -3063,6 +3076,636 @@ var CATALOG = [
     } });
 })();
 
+// ===== v1.1 engine: door (كريتال) + straight steel staircase. Pure functions, no DOM. =====
+var CRIT = (function () {
+  var PI = Math.PI;
+  function r1(x) { return Math.round(x * 10) / 10; }
+  function r2(x) { return Math.round(x * 100) / 100; }
+  function scrollLen(D) { return 0.875 * PI * D; } // 1.75 turns Archimedean scroll, diameter D (estimate)
+  // first number of "40×20" = width seen on the face
+  function profW(s) {
+    var t = String(s).replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }).replace(/[٫,]/g, '.');
+    var m = t.match(/\d+(\.\d+)?/);
+    return m ? parseFloat(m[0]) : NaN;
+  }
+  function door(o) {
+    var e = { err: null, warn: [], rows: [], notes: [] }, n = o.n, i, k;
+    var fw = o.fw, lw = o.lw, bs = o.bs;
+    var open = o.basis === 'open', mitre = o.join === 'mitre', sill = !!o.sill;
+    var Wo = open ? o.W - 2 * o.wg : o.W, Ho = open ? o.H - o.wg : o.H;
+    if (!(o.W > 0) || !(o.H > 0) || !(fw > 0) || !(lw > 0)) { e.err = 'راجع المقاسات.'; return e; }
+    var Cw = Wo - 2 * fw, Ch = Ho - fw - (sill ? fw : 0);
+    var Lw = (Cw - 2 * o.gs - (n - 1) * o.gc) / n, Lh = Ch - o.gt - o.gb;
+    var iw = Lw - 2 * lw, ih = Lh - 2 * lw;
+    if (!(Cw > 0) || !(Lw > 3 * lw) || !(Lh > 3 * lw)) { e.err = 'المقاس صغير على الحلق والدرفة دي. راجع العرض والارتفاع والخلوصات.'; return e; }
+    e.Wo = Wo; e.Ho = Ho; e.Cw = Cw; e.Ch = Ch; e.Lw = Lw; e.Lh = Lh; e.iw = iw; e.ih = ih; e.n = n;
+    // frame
+    var cut45 = 'قطع ٤٥° في الطرفين', cut90 = 'قطع ٩٠°';
+    if (!mitre) {
+      e.rows.push({ g: 'الحلق', name: 'عمود الحلق', prof: o.fp, len: Ho, qty: 2, cut: cut90 });
+      e.rows.push({ g: 'الحلق', name: 'عارضة علوية', prof: o.fp, len: Cw, qty: 1, cut: cut90 });
+      if (sill) e.rows.push({ g: 'الحلق', name: 'عتبة سفلية', prof: o.fp, len: Cw, qty: 1, cut: cut90 });
+    } else {
+      e.rows.push({ g: 'الحلق', name: 'عمود الحلق (الطول من الخارج)', prof: o.fp, len: Ho, qty: 2, cut: sill ? cut45 + ' (فوق وتحت)' : '٤٥° من فوق و ٩٠° من تحت' });
+      e.rows.push({ g: 'الحلق', name: 'عارضة علوية (الطول من الخارج)', prof: o.fp, len: Wo, qty: 1, cut: cut45 });
+      if (sill) e.rows.push({ g: 'الحلق', name: 'عتبة سفلية (الطول من الخارج)', prof: o.fp, len: Wo, qty: 1, cut: cut45 });
+    }
+    // leaf frame
+    if (!mitre) {
+      e.rows.push({ g: 'الدرفة', name: 'عمود الدرفة', prof: o.lp, len: Lh, qty: 2 * n, cut: cut90 });
+      e.rows.push({ g: 'الدرفة', name: 'عارضة الدرفة (فوق وتحت)', prof: o.lp, len: iw, qty: 2 * n, cut: cut90 });
+    } else {
+      e.rows.push({ g: 'الدرفة', name: 'عمود الدرفة (الطول من الخارج)', prof: o.lp, len: Lh, qty: 2 * n, cut: cut45 });
+      e.rows.push({ g: 'الدرفة', name: 'عارضة الدرفة (الطول من الخارج)', prof: o.lp, len: Lw, qty: 2 * n, cut: cut45 });
+    }
+    // bars
+    function barLayout(w) {
+      var N, gap;
+      if (o.bm === 'cnt') { N = Math.max(1, Math.round(o.bcnt)); }
+      else { N = Math.max(1, Math.round((w - o.bgap) / (o.bgap + bs))); }
+      gap = (w - N * bs) / (N + 1);
+      return { N: N, gap: gap, pitch: gap + bs };
+    }
+    var pat = o.pat;
+    if (pat === 'bars' || pat === 'bars_mid' || pat === 'topscroll') {
+      var b = barLayout(iw); e.bars = b;
+      if (!(b.gap > 0)) { e.err = 'عدد القضبان كبير على عرض الدرفة.'; return e; }
+      e.barX = []; for (i = 0; i < b.N; i++) e.barX.push(b.gap + bs / 2 + i * b.pitch);
+      if (pat === 'bars') {
+        e.rows.push({ g: 'القضبان', name: 'قضيب', prof: o.bp, len: ih, qty: b.N * n, cut: cut90 });
+      } else if (pat === 'bars_mid') {
+        var mw = lw, lo = o.midH - mw / 2 - lw, up = Lh - lw - (o.midH + mw / 2);
+        if (!(lo > 0) || !(up > 0)) { e.err = 'ارتفاع الوسّاطة بره الدرفة. غيّره.'; return e; }
+        e.mid = { H: o.midH, lo: lo, up: up };
+        e.rows.push({ g: 'الدرفة', name: 'وسّاطة', prof: o.lp, len: iw, qty: n, cut: cut90 });
+        e.rows.push({ g: 'القضبان', name: 'قضيب تحت الوسّاطة', prof: o.bp, len: lo, qty: b.N * n, cut: cut90 });
+        e.rows.push({ g: 'القضبان', name: 'قضيب فوق الوسّاطة', prof: o.bp, len: up, qty: b.N * n, cut: cut90 });
+      } else {
+        var mw2 = lw, below = Lh - o.bandH - mw2 / 2 - lw, room = o.bandH - mw2 / 2 - lw;
+        if (!(below > 0) || !(room > 0)) { e.err = 'ارتفاع شريط السكرول بره الدرفة. غيّره.'; return e; }
+        var P = Math.floor(iw / (2 * o.sd));
+        if (P < 1) { e.err = 'قطر السكرول كبير على عرض الدرفة.'; return e; }
+        if (room < o.sd) e.warn.push('المسافة فوق الشريط (' + r1(room) + ' مم) أصغر من قطر السكرول.');
+        e.band = { H: o.bandH, below: below, room: room, pairs: P };
+        e.rows.push({ g: 'الدرفة', name: 'شريط السكرول', prof: o.lp, len: iw, qty: n, cut: cut90 });
+        e.rows.push({ g: 'القضبان', name: 'قضيب تحت الشريط', prof: o.bp, len: below, qty: b.N * n, cut: cut90 });
+        e.rows.push({ g: 'الزخرفة', name: 'سكرول (طول الحديد تقريبي)', prof: o.bp, len: scrollLen(o.sd), qty: 2 * P * n, cut: 'تقريبي، يتلف باليد', approx: true });
+      }
+    } else if (pat === 'panel') {
+      var PW = o.panW, PH = o.panH, dx = (iw - PW) / 2, dy = (ih - PH) / 2;
+      if (!(dx > 0) || !(dy > 0)) { e.err = 'اللوحة كبيرة على الدرفة. صغّرها.'; return e; }
+      var dl = Math.hypot(dx, dy), ang = Math.atan2(dy, dx) * 180 / PI;
+      e.panel = { dx: dx, dy: dy, diag: dl, ang: ang };
+      e.rows.push({ g: 'الزخرفة', name: 'إطار اللوحة (أفقي)', prof: o.bp, len: PW, qty: 2 * n, cut: cut90 });
+      e.rows.push({ g: 'الزخرفة', name: 'إطار اللوحة (رأسي)', prof: o.bp, len: PH - 2 * bs, qty: 2 * n, cut: cut90 });
+      e.rows.push({ g: 'الزخرفة', name: 'وتر من ركن اللوحة لركن الدرفة', prof: o.bp, len: dl, qty: 4 * n, cut: 'قطع مائل ' + r1(ang) + '° على الأفقي' });
+      if (PW >= 2 * o.sd + 2 * bs) e.rows.push({ g: 'الزخرفة', name: 'سكرول جوه اللوحة (طول الحديد تقريبي)', prof: o.bp, len: scrollLen(o.sd), qty: 2 * n, cut: 'تقريبي، يتلف باليد', approx: true });
+      else e.warn.push('اللوحة ضيقة على السكرول، السكرول اتشال من القائمة.');
+    } else if (pat === 'lattice') {
+      var WD = o.latW, HD = o.latH, m = HD / WD, K = Math.ceil((iw + ih / m) / WD) + 1, groups = {}, total = 0, cnt = 0, ratio = Math.sqrt(1 + 1 / (m * m));
+      for (var s = -1; s <= 1; s += 2) for (k = -K; k <= K; k++) {
+        var c = iw / 2 + k * WD, ylo = 0, yhi = ih; // x(y) = c + s*(y - ih/2)/m
+        // x in [0,iw]  => s*(y-ih/2)/m in [-c, iw-c]
+        var a = (-c) * m * s + ih / 2, bb = (iw - c) * m * s + ih / 2;
+        var y0 = Math.min(a, bb), y1 = Math.max(a, bb);
+        ylo = Math.max(0, y0); yhi = Math.min(ih, y1);
+        var L = (yhi - ylo) * ratio;
+        if (yhi > ylo && L >= 20) { var key = r1(L).toFixed(1); groups[key] = (groups[key] || 0) + 1; total += L; cnt++; }
+      }
+      e.lat = { count: cnt, total: total * n, ang: Math.atan(m) * 180 / PI };
+      Object.keys(groups).sort(function (p, q) { return q - p; }).forEach(function (key) {
+        e.rows.push({ g: 'القضبان', name: 'قضيب مائل', prof: o.bp, len: parseFloat(key), qty: groups[key] * n, cut: 'قطع مائل ' + r1(e.lat.ang) + '° على الأفقي' });
+      });
+      e.notes.push('القطع الصغيرة اللي أقل من ٢٠ مم اتشالت.');
+    } else if (pat === 'scroll') {
+      var Pc = Math.floor(iw / (2 * o.sd)), R = Math.floor(ih / o.sd);
+      if (Pc < 1 || R < 1) { e.err = 'قطر السكرول كبير على الدرفة.'; return e; }
+      e.sc = { P: Pc, R: R };
+      e.rows.push({ g: 'القضبان', name: 'عمود وسط', prof: o.bp, len: ih, qty: n, cut: cut90 });
+      e.rows.push({ g: 'الزخرفة', name: 'سكرول (طول الحديد تقريبي)', prof: o.bp, len: scrollLen(o.sd), qty: 2 * Pc * R * n, cut: 'تقريبي، يتلف باليد', approx: true });
+    }
+    // hinges (from leaf bottom)
+    var hn = Math.round(o.hn), he = o.he, hp = [];
+    if (hn < 1) hn = 1;
+    if (hn === 1) hp = [Lh / 2];
+    else { if (!(2 * he < Lh)) { e.err = 'بُعد المفصلة من الطرف كبير على ارتفاع الدرفة.'; return e; } for (i = 0; i < hn; i++) hp.push(he + i * (Lh - 2 * he) / (hn - 1)); }
+    e.hinges = hp;
+    var lockLocal = o.lk - o.gb - (sill ? fw : 0);
+    e.lock = { local: lockLocal, leaf: n >= 2 ? n : 1 };
+    if (lockLocal < lw || lockLocal > Lh - lw) e.warn.push('ارتفاع القفل بره الدرفة. غيّره.');
+    if (Lh > 2200 && hn < 4) e.warn.push('الدرفة أطول من ٢٢٠٠ مم، يفضل ٤ مفصلات.');
+    if (Lw > 1100) e.warn.push('عرض الدرفة أكبر من ١١٠٠ مم، الدرفة تقيلة وممكن تنزل.');
+    // totals per profile
+    var tot = {}; e.rows.forEach(function (r) { tot[r.prof] = (tot[r.prof] || 0) + r.len * r.qty; });
+    e.totals = tot;
+    return e;
+  }
+
+  function stairs(o) {
+    var e = { err: null, warn: [] }, R = o.R, g = o.g, n, r, i;
+    if (!(R > 0)) { e.err = 'راجع الارتفاع الكلي.'; return e; }
+    var C = o.C || 630;
+    if (o.mode === 'run') {
+      var A = o.runAvail;
+      if (!(A > 0)) { e.err = 'راجع الطول المتاح.'; return e; }
+      var best = null;
+      for (n = 2; n <= 80; n++) { var gg = A / (n - 1), rr = R / n, sc = Math.abs(2 * rr + gg - C); if (best === null || sc < best.sc - 1e-9) best = { n: n, sc: sc, g: gg }; }
+      n = best.n; g = best.g;
+    } else if (o.mode === 'riser') {
+      if (!(g > 0) || !(o.rWant > 0)) { e.err = 'راجع الصعاد والعمق.'; return e; }
+      n = Math.max(2, Math.round(R / o.rWant));
+    } else {
+      if (!(g > 0)) { e.err = 'راجع عمق الدرجة.'; return e; }
+      var r0 = (C - g) / 2; n = Math.max(2, Math.round(R / r0));
+    }
+    r = R / n;
+    var tr = n - 1, run = tr * g, th = Math.atan2(R, run) * 180 / PI, L = Math.hypot(R, run);
+    e.n = n; e.r = r; e.g = g; e.treads = tr + (o.landing ? 1 : 0); e.run = run; e.theta = th; e.L = L; e.chk = 2 * r + g;
+    // remainder: marking in 0.1 mm
+    var rr1 = Math.round(r * 10) / 10, diff = Math.round((R - n * rr1) * 10) / 10, mcount = Math.round(Math.abs(diff) / 0.1);
+    e.rr1 = rr1; e.corr = mcount > 0 ? { m: mcount, val: Math.round((rr1 + (diff > 0 ? 0.1 : -0.1)) * 10) / 10, rest: n - mcount } : null;
+    if (e.corr && e.corr.m > n) e.corr = null;
+    var sum = e.corr ? e.corr.rest * rr1 + e.corr.m * e.corr.val : n * rr1; e.sumMarked = Math.round(sum * 10) / 10;
+    if (e.chk < 600 || e.chk > 650) e.warn.push('٢ص + ع = ' + r1(e.chk) + ' مم، برة الحدود (٦٠٠ إلى ٦٥٠). السلم مش مريح.');
+    if (r < o.rmin || r > o.rmax) e.warn.push('الصعاد ' + r1(r) + ' مم برة المدى (' + o.rmin + ' إلى ' + o.rmax + ').');
+    if (n > 16) e.warn.push('عدد الدرجات ' + n + '، أكتر من ١٦. لازم بسطة (راحة) في النص.');
+    if (th > 45) e.warn.push('الزاوية ' + r1(th) + '° شديدة. السلم هيبقى صعب في الطلوع.');
+    if (o.mode === 'riser' && Math.abs(r - o.rWant) > 0.5) e.notes = ['الصعاد المطلوب ' + o.rWant + ' مش بيقسم الارتفاع صح، الصعاد الفعلي ' + r2(r) + ' مم.'];
+    e.notch = []; for (i = 1; i <= n; i++) e.notch.push([i, i * r, (i - 1) * g]);
+    var B = o.B, nos = o.nos || 0;
+    e.tread = { qty: e.treads, w: B, d: g + nos };
+    e.riserPlates = o.riserPlate ? { qty: n, w: B, h: r } : null;
+    e.wStr = o.kgm > 0 ? 2 * L / 1000 * o.kgm : null;
+    e.wTr = o.tthk > 0 ? e.treads * B * (g + nos) * o.tthk * 7.85e-6 : null;
+    return e;
+  }
+  return { profW: profW, door: door, stairs: stairs, scrollLen: scrollLen, r1: r1 };
+})();
+if (typeof module !== 'undefined') module.exports = CRIT;
+
+// ===== v1.1: كريتال (مكتبة تصاميم الأبواب) + سلم حديد مستقيم =====
+(function () {
+  var U = UI2;
+  var TEST = location.search.indexOf('test=1') >= 0;
+  if (TEST && location.search.indexOf('intro=1') < 0) { try { localStorage.setItem('hm_intro_all', '1'); } catch (e) {} }
+
+  function gv(p, id, dflt) { var el = document.getElementById(p + '_' + id); if (!el) return dflt; var x = num(p + '_' + id); return isNaN(x) ? dflt : x; }
+  function gs(p, id, dflt) { var el = document.getElementById(p + '_' + id); return el ? el.value : dflt; }
+  function hideRow(p, id, hide) { var el = document.getElementById(p + '_' + id); if (!el) return; var row = el.parentElement; if (row) row.style.display = hide ? 'none' : ''; }
+  function fc(x) { return Math.abs(x - Math.round(x)) < 0.05 ? String(Math.round(x)) : f1(x); }
+  function card(t, b) { return '<div class="card"><h2>' + t + '</h2>' + b + '</div>'; }
+  function tbl(head, rows) { return '<table><tr>' + head.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr>' + rows.map(function (r) { return '<tr>' + r.map(function (v) { return '<td>' + v + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>'; }
+  function warnCard(list) {
+    if (!list || !list.length) return '';
+    return '<div class="card" style="border-color:#e0a020"><h2 style="color:#c07a00">خد بالك</h2><ul style="margin:0;padding-inline-start:18px;font-size:14px;line-height:1.8">' + list.map(function (w) { return '<li>' + w + '</li>'; }).join('') + '</ul></div>';
+  }
+  function show2(p, out, h, shareTxt) {
+    out.innerHTML = h;
+    var b = document.getElementById(p + 'Share');
+    if (b) b.onclick = function () { window.open('https://wa.me/?text=' + encodeURIComponent(shareTxt + '\n- تطوير وتصميم: أحمد حنفي'), '_blank'); };
+    out.scrollIntoView({ behavior: 'smooth' });
+  }
+  function shareRow(p) { return '<div class="row2"><button class="btn alt" id="' + p + 'Share">إرسال واتساب</button><button class="btn line" id="' + p + 'Top">فوق</button></div>'; }
+  function wireTop(p) { var b = document.getElementById(p + 'Top'); if (b) b.onclick = function () { window.scrollTo({ top: 0, behavior: 'smooth' }); }; }
+
+  // ---------- wrought-iron design drawings (100 x 130 space) ----------
+  function spiralPts(cx, cy, r, dir) {
+    var out = [], t, rr, ang;
+    for (t = 0; t <= 24; t++) { ang = t / 24 * Math.PI * 3.5; rr = r * (1 - t / 30); out.push([cx + dir * rr * Math.cos(ang), cy + rr * Math.sin(ang)]); }
+    return out;
+  }
+  function spiralPath(cx, cy, r, dir) {
+    return spiralPts(cx, cy, r, dir).map(function (q, i) { return (i ? 'L' : 'M') + q[0].toFixed(2) + ' ' + q[1].toFixed(2); }).join('');
+  }
+  var CID = 0;
+  function leafArt(x, y, w, h, pat, sw) {
+    var o = '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" stroke-width="' + sw + '"/>';
+    var ix = x + 3, iy = y + 3, iw = w - 6, ih = h - 6, i, k;
+    if (pat === 'bars' || pat === 'bars_mid' || pat === 'topscroll') {
+      var N = Math.max(3, Math.round(iw / 7));
+      for (i = 1; i <= N; i++) { k = ix + iw * i / (N + 1); o += '<path d="M' + k.toFixed(2) + ' ' + iy + 'V' + (iy + ih) + '" stroke-width="1.2"/>'; }
+      if (pat === 'bars_mid') o += '<path d="M' + ix + ' ' + (iy + ih * .5).toFixed(2) + 'H' + (ix + iw) + '" stroke-width="2"/>';
+      if (pat === 'topscroll') {
+        o += '<path d="M' + ix + ' ' + (iy + ih * .22).toFixed(2) + 'H' + (ix + iw) + '" stroke-width="1.8"/>';
+        var m = Math.max(2, Math.round(iw / 14));
+        for (i = 0; i < m; i++) { var cx = ix + iw * (i + .5) / m; o += '<path d="' + spiralPath(cx - 3.2, iy + ih * .11, 3, 1) + spiralPath(cx + 3.2, iy + ih * .11, 3, -1) + '" stroke-width="1"/>'; }
+      }
+    } else if (pat === 'panel') {
+      var pw = iw * .5, ph = ih * .5, px = ix + (iw - pw) / 2, py = iy + (ih - ph) / 2;
+      o += '<rect x="' + px.toFixed(2) + '" y="' + py.toFixed(2) + '" width="' + pw.toFixed(2) + '" height="' + ph.toFixed(2) + '" stroke-width="1.8"/>';
+      o += '<path d="M' + px.toFixed(2) + ' ' + py.toFixed(2) + 'L' + ix + ' ' + iy + 'M' + (px + pw).toFixed(2) + ' ' + py.toFixed(2) + 'L' + (ix + iw) + ' ' + iy + 'M' + px.toFixed(2) + ' ' + (py + ph).toFixed(2) + 'L' + ix + ' ' + (iy + ih) + 'M' + (px + pw).toFixed(2) + ' ' + (py + ph).toFixed(2) + 'L' + (ix + iw) + ' ' + (iy + ih) + '" stroke-width="1"/>';
+      o += '<path d="' + spiralPath(px + pw * .28, py + ph * .5, 4.5, 1) + spiralPath(px + pw * .72, py + ph * .5, 4.5, -1) + '" stroke-width="1"/>';
+    } else if (pat === 'lattice') {
+      var pp = Math.max(12, iw / 2.2), cid = 'lc' + (++CID);
+      o += '<clipPath id="' + cid + '"><rect x="' + ix + '" y="' + iy + '" width="' + iw + '" height="' + ih + '"/></clipPath><g clip-path="url(#' + cid + ')" stroke-width="1">';
+      for (k = -ih; k < iw + ih; k += pp) o += '<path d="M' + (ix + k).toFixed(2) + ' ' + iy + 'L' + (ix + k + ih).toFixed(2) + ' ' + (iy + ih) + 'M' + (ix + k + ih).toFixed(2) + ' ' + iy + 'L' + (ix + k).toFixed(2) + ' ' + (iy + ih) + '"/>';
+      o += '</g>';
+    } else if (pat === 'scroll') {
+      var rows = 4, cols = Math.max(2, Math.round(iw / 14));
+      for (var a = 0; a < rows; a++) for (i = 0; i < cols; i++) {
+        var cx2 = ix + iw * (i + .5) / cols, cy2 = iy + ih * (a + .5) / rows;
+        o += '<path d="' + spiralPath(cx2 - 3.6, cy2, 3.6, 1) + spiralPath(cx2 + 3.6, cy2, 3.6, -1) + '" stroke-width="1"/>';
+      }
+      o += '<path d="M' + (ix + iw / 2).toFixed(2) + ' ' + iy + 'V' + (iy + ih) + '" stroke-width="1"/>';
+    }
+    return o;
+  }
+  function art(n, pat, color) {
+    var W = 92, H = 122, X = 4, Y = 4, g = 1.5, lw = (W - (n - 1) * g) / n, o = '', i;
+    o += '<rect x="' + (X - 2) + '" y="' + (Y - 2) + '" width="' + (W + 4) + '" height="' + (H + 4) + '" stroke-width="3.2"/>';
+    for (i = 0; i < n; i++) o += leafArt(X + i * (lw + g), Y, lw, H, pat, 2);
+    return '<g fill="none" stroke="' + (color || 'currentColor') + '" stroke-linejoin="round" stroke-linecap="round">' + o + '</g>';
+  }
+  function artBox(n, pat, color) { return '<g transform="translate(9.2 0) scale(0.615)">' + art(n, pat, color) + '</g>'; }
+
+  // ---------- the 12 designs ----------
+  var PAT = [
+    { key: 'bars', name: 'قضبان', tag: 'قضبان' },
+    { key: 'bars_mid', name: 'قضبان ووسّاطة', tag: 'قضبان' },
+    { key: 'topscroll', name: 'قضبان وسكرول أعلى', tag: 'سكرول' },
+    { key: 'panel', name: 'لوحة في النص', tag: 'لوحة' },
+    { key: 'lattice', name: 'معينات', tag: 'معينات' },
+    { key: 'scroll', name: 'سكرول كامل', tag: 'سكرول' }
+  ];
+  var DESIGNS = [];
+  [1, 2].forEach(function (n) {
+    PAT.forEach(function (pt, j) {
+      DESIGNS.push({
+        id: 'dr' + ((n === 1 ? 1 : 7) + j), n: n, pat: pt.key, tag: pt.tag,
+        title: 'باب ' + (n === 1 ? 'درفة' : 'درفتين') + ' — ' + pt.name,
+        short: (n === 1 ? 'درفة' : 'درفتين') + ' ' + pt.name
+      });
+    });
+  });
+
+  function F(id, label, val) { return { id: id, label: label, val: val }; }
+  function common(n) {
+   return [
+    F('W', 'العرض (مم)', n === 1 ? 1000 : 1600), F('H', 'الارتفاع (مم)', n === 1 ? 2100 : 2200),
+    F('wg', 'فرق الحيطة من كل جنب (مم)', 10),
+    F('fp', 'مقاس الحلق', '40×40'), F('lp', 'مقاس إطار الدرفة', '40×20'), F('bp', 'مقاس القضيب', '12'),
+    F('gs', 'خلوص الجنب (مم)', 4), F('gc', 'خلوص بين الدرفتين (مم)', 4),
+    F('gt', 'خلوص فوق (مم)', 4), F('gb', 'خلوص الأرض (مم)', 15),
+    F('hn', 'عدد المفصلات', 3), F('he', 'بُعد المفصلة من الطرف (مم)', 200), F('lk', 'ارتفاع القفل من الأرض (مم)', 1000),
+    F('bgap', 'المسافة بين القضبان (مم)', 100), F('bcnt', 'عدد القضبان', 7)
+   ];
+  }
+  var EXTRA = {
+    bars: [],
+    bars_mid: [F('midH', 'ارتفاع الوسّاطة من أسفل الدرفة (مم)', 1000)],
+    topscroll: [F('bandH', 'ارتفاع شريط السكرول من أعلى الدرفة (مم)', 300), F('sd', 'قطر السكرول (مم)', 100)],
+    panel: [F('panW', 'عرض اللوحة (مم)', 300), F('panH', 'ارتفاع اللوحة (مم)', 1000), F('sd', 'قطر السكرول (مم)', 100)],
+    lattice: [F('latW', 'عرض المعين (مم)', 200), F('latH', 'ارتفاع المعين (مم)', 400)],
+    scroll: [F('sd', 'قطر السكرول (مم)', 100)]
+  };
+  var SEL = [
+    { id: 'basis', label: 'المقاس اللي هتدخله', opts: [['out', 'المقاس الكلي للباب'], ['open', 'فتحة الحيطة']], val: 'out', full: true },
+    { id: 'join', label: 'وصلة الحلق', opts: [['post', 'عمود كامل والعارضة بينهم'], ['mitre', 'زوايا ٤٥°']], val: 'post', full: true },
+    { id: 'sill', label: 'العتبة السفلية', opts: [['0', 'بدون عتبة'], ['1', 'بعتبة سفلية']], val: '0', full: true },
+    { id: 'bm', label: 'القضبان بتتحسب', opts: [['gap', 'بالمسافة بين القضبان'], ['cnt', 'بعدد القضبان']], val: 'gap', full: true }
+  ];
+
+  // ---------- door drawing (elevation, real mm) ----------
+  function doorSvg(p, e, o) {
+    var items = [], i, fw = o.fw, lw = o.lw, W = e.Wo, H = e.Ho, sill = o.sill;
+    var openB = sill ? H - fw : H;
+    items.push({ t: 'p', pts: [[0, 0], [W, 0], [W, H], [0, H]], closed: true, fill: '#cfd8dc' });
+    items.push({ t: 'p', pts: [[fw, fw], [W - fw, fw], [W - fw, openB], [fw, openB]], closed: true, fill: '#ffffff' });
+    if (sill) items.push({ t: 'p', pts: [[0, H - fw], [W, H - fw], [W, H], [0, H]], closed: true, fill: '#cfd8dc' });
+    for (i = 0; i < e.n; i++) {
+      var lx = fw + o.gs + i * (e.Lw + o.gc), ly = fw + o.gt, k;
+      items.push({ t: 'p', pts: [[lx, ly], [lx + e.Lw, ly], [lx + e.Lw, ly + e.Lh], [lx, ly + e.Lh]], closed: true, fill: '#dfe8ef', stroke: '#0a213a', sw: 2 });
+      items.push({ t: 'p', pts: [[lx + lw, ly + lw], [lx + e.Lw - lw, ly + lw], [lx + e.Lw - lw, ly + e.Lh - lw], [lx + lw, ly + e.Lh - lw]], closed: true, fill: '#ffffff', stroke: '#0a213a', sw: 1.4 });
+      if (o.pat === 'bars' || o.pat === 'bars_mid' || o.pat === 'topscroll') {
+        for (k = 0; k < e.barX.length; k++) {
+          var bx = lx + lw + e.barX[k];
+          if (o.pat === 'bars') items.push({ t: 'l', x1: bx, y1: ly + lw, x2: bx, y2: ly + e.Lh - lw, stroke: '#1b5d99', sw: 1.4 });
+          else if (o.pat === 'bars_mid') {
+            var my = ly + e.Lh - o.midH;
+            items.push({ t: 'l', x1: bx, y1: ly + lw, x2: bx, y2: my - lw / 2, stroke: '#1b5d99', sw: 1.4 });
+            items.push({ t: 'l', x1: bx, y1: my + lw / 2, x2: bx, y2: ly + e.Lh - lw, stroke: '#1b5d99', sw: 1.4 });
+          } else {
+            var by = ly + o.bandH;
+            items.push({ t: 'l', x1: bx, y1: by + lw / 2, x2: bx, y2: ly + e.Lh - lw, stroke: '#1b5d99', sw: 1.4 });
+          }
+        }
+        if (o.pat === 'bars_mid') {
+          var myy = ly + e.Lh - o.midH;
+          items.push({ t: 'p', pts: [[lx + lw, myy - lw / 2], [lx + e.Lw - lw, myy - lw / 2], [lx + e.Lw - lw, myy + lw / 2], [lx + lw, myy + lw / 2]], closed: true, fill: '#e8eef3', stroke: '#0a213a', sw: 1.6 });
+        }
+        if (o.pat === 'topscroll') {
+          var ry = ly + o.bandH;
+          items.push({ t: 'p', pts: [[lx + lw, ry - lw / 2], [lx + e.Lw - lw, ry - lw / 2], [lx + e.Lw - lw, ry + lw / 2], [lx + lw, ry + lw / 2]], closed: true, fill: '#e8eef3', stroke: '#0a213a', sw: 1.6 });
+          var np = Math.max(1, Math.floor((e.Lw - 2 * lw) / (2 * o.sd)));
+          for (k = 0; k < np; k++) {
+            var cxx = lx + lw + (e.Lw - 2 * lw) * (k + .5) / np;
+            items.push({ t: 'p', pts: spiralPts(cxx - o.sd * .5, ly + (o.bandH - lw) * .55, o.sd * .4, 1), stroke: '#1b5d99', sw: 1.2 });
+            items.push({ t: 'p', pts: spiralPts(cxx + o.sd * .5, ly + (o.bandH - lw) * .55, o.sd * .4, -1), stroke: '#1b5d99', sw: 1.2 });
+          }
+        }
+      } else if (o.pat === 'panel') {
+        var PW = o.panW, PH = o.panH, px = lx + (e.Lw - PW) / 2, py = ly + (e.Lh - PH) / 2;
+        items.push({ t: 'p', pts: [[px, py], [px + PW, py], [px + PW, py + PH], [px, py + PH]], closed: true, fill: '#ffffff', stroke: '#0a213a', sw: 1.8 });
+        items.push({ t: 'l', x1: px, y1: py, x2: lx + lw, y2: ly + lw, stroke: '#1b5d99', sw: 1.4 });
+        items.push({ t: 'l', x1: px + PW, y1: py, x2: lx + e.Lw - lw, y2: ly + lw, stroke: '#1b5d99', sw: 1.4 });
+        items.push({ t: 'l', x1: px, y1: py + PH, x2: lx + lw, y2: ly + e.Lh - lw, stroke: '#1b5d99', sw: 1.4 });
+        items.push({ t: 'l', x1: px + PW, y1: py + PH, x2: lx + e.Lw - lw, y2: ly + e.Lh - lw, stroke: '#1b5d99', sw: 1.4 });
+        items.push({ t: 'p', pts: spiralPts(px + PW * .5 - o.sd * .3, py + PH * .5, o.sd * .3, 1), stroke: '#1b5d99', sw: 1.2 });
+        items.push({ t: 'p', pts: spiralPts(px + PW * .5 + o.sd * .3, py + PH * .5, o.sd * .3, -1), stroke: '#1b5d99', sw: 1.2 });
+      } else if (o.pat === 'lattice') {
+        var iw = e.Lw - 2 * lw, ih = e.Lh - 2 * lw, m = o.latH / o.latW, K = Math.ceil((iw + ih / m) / o.latW) + 1, kk, s;
+        for (s = -1; s <= 1; s += 2) for (kk = -K; kk <= K; kk++) {
+          var c = iw / 2 + kk * o.latW;
+          var xa = Math.max(0, c - ih / (2 * m)), xb = Math.min(iw, c + ih / (2 * m));
+          if (xb - xa < 2) continue;
+          var ya = ih / 2 + s * (xa - c) * m, yb = ih / 2 + s * (xb - c) * m;
+          items.push({ t: 'l', x1: lx + lw + xa, y1: ly + lw + ya, x2: lx + lw + xb, y2: ly + lw + yb, stroke: '#1b5d99', sw: 1.2 });
+        }
+      } else if (o.pat === 'scroll') {
+        var iw2 = e.Lw - 2 * lw, ih2 = e.Lh - 2 * lw, Pc = Math.max(1, Math.floor(iw2 / (2 * o.sd))), Rr = Math.max(1, Math.floor(ih2 / o.sd));
+        items.push({ t: 'l', x1: lx + e.Lw / 2, y1: ly + lw, x2: lx + e.Lw / 2, y2: ly + e.Lh - lw, stroke: '#1b5d99', sw: 1.4 });
+        for (var a = 0; a < Rr; a++) for (k = 0; k < Pc; k++) {
+          var cx3 = lx + lw + iw2 * (k + .5) / Pc, cy3 = ly + lw + ih2 * (a + .5) / Rr;
+          items.push({ t: 'p', pts: spiralPts(cx3 - o.sd * .5, cy3, o.sd * .38, 1), stroke: '#1b5d99', sw: 1.2 });
+          items.push({ t: 'p', pts: spiralPts(cx3 + o.sd * .5, cy3, o.sd * .38, -1), stroke: '#1b5d99', sw: 1.2 });
+        }
+      }
+      // hinges + lock marks
+      var hRight = e.n > 1 && i > 0, hx = hRight ? lx + e.Lw : lx;
+      for (k = 0; k < e.hinges.length; k++) {
+        var hy = ly + e.Lh - e.hinges[k];
+        items.push({ t: 'p', pts: [[hx - lw - 2, hy - 45], [hx + 2, hy - 45], [hx + 2, hy + 45], [hx - lw - 2, hy + 45]], closed: true, fill: '#ffd23f', stroke: '#0a213a', sw: 1.4 });
+      }
+      var last = i === e.n - 1, lyk = ly + e.Lh - e.lock.local;
+      if (e.n === 1 || last) {
+        var lk0 = e.n === 1 ? lx + e.Lw - lw - 4 : lx + 4;
+        items.push({ t: 'p', pts: [[lk0, lyk - 45], [lk0 + lw, lyk - 45], [lk0 + lw, lyk + 45], [lk0, lyk + 45]], closed: true, fill: '#c0392b', stroke: '#8e2b20', sw: 1.4 });
+      }
+      if (e.n > 1 && i === 0) {
+        [ly + 200, ly + e.Lh - 200].forEach(function (fy) {
+          items.push({ t: 'p', pts: [[lx + e.Lw - lw - 3, fy - 40], [lx + e.Lw - 3, fy - 40], [lx + e.Lw - 3, fy + 40], [lx + e.Lw - lw - 3, fy + 40]], closed: true, fill: '#546e7a', stroke: '#0a213a', sw: 1.2 });
+        });
+      }
+    }
+    // dimensions
+    items.push({ t: 'l', x1: 0, y1: H + 55, x2: W, y2: H + 55, stroke: '#e8590c', sw: 1.6 });
+    items.push({ t: 'l', x1: 0, y1: H + 35, x2: 0, y2: H + 75, stroke: '#e8590c', sw: 1.6 });
+    items.push({ t: 'l', x1: W, y1: H + 35, x2: W, y2: H + 75, stroke: '#e8590c', sw: 1.6 });
+    items.push({ t: 'x', x: W / 2, y: H + 120, s: 'العرض ' + fc(e.Wo) + ' مم', k: .95 });
+    items.push({ t: 'x', x: W / 2, y: -40, s: 'الارتفاع ' + fc(e.Ho) + ' مم', k: .95 });
+    items.push({ t: 'x', x: fw + o.gs + e.Lw / 2, y: H - o.gb - 40, s: fc(e.Lw), k: 1 });
+    return U.drawItems(items, p + 'Svg');
+  }
+
+  function doorCalc(p, out, d) {
+    var o = {
+      n: d.n, pat: d.pat,
+      basis: gs(p, 'basis', 'out'), join: gs(p, 'join', 'post'), sill: gs(p, 'sill', '0') === '1',
+      W: gv(p, 'W', 1000), H: gv(p, 'H', 2100), wg: gv(p, 'wg', 10),
+      fp: gs(p, 'fp', '40×40'), lp: gs(p, 'lp', '40×20'), bp: gs(p, 'bp', '12'),
+      gs: gv(p, 'gs', 4), gc: gv(p, 'gc', 4), gt: gv(p, 'gt', 4), gb: gv(p, 'gb', 15),
+      hn: gv(p, 'hn', 3), he: gv(p, 'he', 200), lk: gv(p, 'lk', 1000),
+      bm: gs(p, 'bm', 'gap'), bgap: gv(p, 'bgap', 100), bcnt: gv(p, 'bcnt', 7),
+      midH: gv(p, 'midH', 1000), bandH: gv(p, 'bandH', 300), sd: gv(p, 'sd', 100),
+      panW: gv(p, 'panW', 400), panH: gv(p, 'panH', 1000),
+      latW: gv(p, 'latW', 200), latH: gv(p, 'latH', 400)
+    };
+    o.fw = CRIT.profW(o.fp); o.lw = CRIT.profW(o.lp); o.bs = CRIT.profW(o.bp);
+    if (!(o.fw > 0) || !(o.lw > 0) || !(o.bs > 0)) { U.bad(out, 'اكتب مقاس القطاع بالأرقام زي 40×40.'); return; }
+    var e = CRIT.door(o);
+    if (e.err) { U.bad(out, e.err); return; }
+    var barRow = e.rows.filter(function (r) { return r.g === 'القضبان' && !r.approx; })[0];
+    var h = warnCard(e.warn);
+    h += card('النتيجة', '<div class="res">' +
+      cell('مقاس الدرفة', fc(e.Lw) + '×' + fc(e.Lh), 'مم', true) +
+      cell('الفتحة الصافية', fc(e.Cw) + '×' + fc(e.Ch), 'مم', true) +
+      cell('مقاس الحلق الكلي', fc(e.Wo) + '×' + fc(e.Ho), 'مم') +
+      cell('عدد الدرف', String(e.n), '') +
+      (e.bars ? cell('عدد القضبان', String(e.bars.N * e.n), 'قضيب') : '') +
+      (e.bars ? cell('المسافة بين القضبان', f1(e.bars.gap), 'مم') : '') +
+      cell('ارتفاع القفل', fc(e.lock.local), 'مم من أسفل الدرفة') +
+      cell('عدد المفصلات', String(e.hinges.length), 'للدرفة') +
+      '</div>');
+    var dg = doorSvg(p, e, o);
+    h += card('رسم الباب', dg.svg + '<p class="note">الرسم بمقاسات حقيقية بالمليمتر. الأصفر = المفصلة، الأحمر = القفل.</p>');
+    h += card('قائمة القص', tbl(['القطعة', 'القطاع', 'الطول (مم)', 'العدد', 'القطع'],
+      e.rows.map(function (r) { return [r.name + (r.approx ? ' <b style="color:#c07a00">تقريبي</b>' : ''), r.prof, (r.approx ? '≈ ' : '') + fc(r.len), r.qty, r.cut]; })) +
+      '<p class="note">الطول بالمليمتر. الصفوف المكتوب عليها تقريبي = طول حديد السكرول بالتقريب، بيتظبط باليد على الشغل.</p>');
+    var tot = Object.keys(e.totals).map(function (k) { return [k, f2(e.totals[k] / 1000) + ' م']; });
+    h += card('إجمالي الطول لكل قطاع', tbl(['القطاع', 'إجمالي الطول'], tot));
+    h += card('خطوات الشغل', '<ol style="margin:0;padding-inline-start:20px;font-size:14.5px;line-height:1.9">' +
+      '<li>قص الحلق: ' + e.rows.filter(function (r) { return r.g === 'الحلق'; }).map(function (r) { return r.name + ' ' + r.qty + '×' + fc(r.len); }).join('، ') + '.</li>' +
+      '<li>لحام الحلق، وتأكيد الزوايا والقُطرين.</li>' +
+      '<li>قص إطار الدرفة: ' + e.rows.filter(function (r) { return r.g === 'الدرفة' && !/وسّاطة|شريط/.test(r.name); }).map(function (r) { return r.name + ' ' + r.qty + '×' + fc(r.len); }).join('، ') + '.</li>' +
+      '<li>لحام إطار الدرفة، وبعدين القضبان والزخرفة جوه الإطار.</li>' +
+      '<li>تركيب المفصلات على ' + e.hinges.map(function (x) { return fc(x); }).join(' / ') + ' من أسفل الدرفة.</li>' +
+      '<li>تركيب القفل على ' + fc(e.lock.local) + ' مم من أسفل الدرفة' + (e.n > 1 ? '، والدرفة التانية بترباط بجوان ومساكين فوق وتحت.' : '.') + '</li>' +
+      '<li>تركيب الدرفة في الحلق، وظبط الخلوصات.</li>' +
+      '</ol>');
+    if (e.notes && e.notes.length) h += card('ملاحظات', '<p class="note">' + e.notes.join(' ') + '</p>');
+    h += '<div class="card">' + shareRow(p) + '</div>';
+    show2(p, out, h, d.title + '\n' + fc(e.Wo) + '×' + fc(e.Ho) + ' مم، ' + e.n + ' درفة\nمقاس الدرفة: ' + fc(e.Lw) + '×' + fc(e.Lh) +
+      (e.bars ? '\nالقضبان: ' + (e.bars.N * e.n) + ' قضيب، المسافة ' + f1(e.bars.gap) : '') +
+      '\nالمفصلات: ' + e.hinges.map(function (x) { return fc(x); }).join(' / '));
+    wireTop(p);
+    return e;
+  }
+
+  // ---------- build the 12 door views ----------
+  var CRITV = [];
+  var pool = document.createElement('div');
+  pool.id = 'drPool'; pool.style.display = 'none';
+  (document.getElementById('v-home') || document.body).appendChild(pool);
+
+  DESIGNS.forEach(function (d) {
+    var fields = SEL.concat(common(d.n), EXTRA[d.pat]);
+    U.defView({
+      id: d.id, title: d.title,
+      icon: artBox(d.n, d.pat, 'var(--o)'),
+      fields: fields,
+      hint: 'المقاسات بالمليمتر. البرنامج بيفصل الحلق عن الدرفة ويطلع قائمة القص والرسمة.',
+      diag: '<g transform="translate(85 6) scale(1.32)">' + art(d.n, d.pat, '#263238') + '</g>',
+      calc: function (p, out) { doorCalc(p, out, d); }
+    });
+    var dsec = document.getElementById('v-' + d.id);
+    function dRows() {
+      var basis = gs(d.id, 'basis', 'out'), bm = gs(d.id, 'bm', 'gap');
+      hideRow(d.id, 'wg', basis !== 'open');
+      hideRow(d.id, 'bcnt', bm !== 'cnt');
+      hideRow(d.id, 'bgap', bm === 'cnt');
+    }
+    dsec.querySelectorAll('select').forEach(function (s) { s.addEventListener('change', dRows); });
+    dRows();
+    d.rows = dRows;
+    var t = document.createElement('button'); t.className = 'tile'; t.setAttribute('data-go', d.id);
+    t.innerHTML = '<svg viewBox="0 0 80 80">' + artBox(d.n, d.pat, 'var(--o)') + '</svg><b>' + d.title + '</b>';
+    pool.appendChild(t);
+    CRITV.push({ id: d.id, fields: fields.map(function (f) { return f.id; }), kind: 'door', n: d.n, pat: d.pat, title: d.title });
+  });
+
+  // ---------- design library screen ----------
+  (function () {
+    var st = document.createElement('style');
+    st.textContent = '.drtabs{display:flex;gap:6px;margin-bottom:10px}.drtabs button{flex:1;font:inherit;font-size:13.5px;padding:9px 3px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink)}'
+      + '.drtabs button.on{background:var(--acc);color:var(--accink);border-color:var(--acc);font-weight:700}.drtabs button.soon{opacity:.5}'
+      + '.drchips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.drchips button{font:inherit;font-size:12.5px;padding:5px 11px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink)}'
+      + '.drchips button.on{border-color:var(--acc);color:var(--acc);background:var(--soft)}'
+      + '.drgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.drgrid .tile{padding:8px 3px 6px}.drgrid .tile svg{width:100%;height:auto;max-height:112px;color:var(--acc)}'
+      + '.drgrid .tile b{font-size:11.5px}';
+    document.head.appendChild(st);
+    var sec = document.createElement('section'); sec.id = 'v-drlib'; sec.className = 'hide';
+    var h = '<div class="card" style="padding:10px"><div class="drtabs">'
+      + '<button class="on" type="button">أبواب</button><button class="soon" type="button" disabled>شبابيك · قريباً</button><button class="soon" type="button" disabled>سور · قريباً</button>'
+      + '</div><div class="drchips"><button class="on" type="button" data-t="all">الكل</button>'
+      + '<button type="button" data-t="درفة">درفة</button><button type="button" data-t="درفتين">درفتين</button>'
+      + '<button type="button" data-t="قضبان">قضبان</button><button type="button" data-t="سكرول">سكرول</button>'
+      + '<button type="button" data-t="لوحة">لوحة</button><button type="button" data-t="معينات">معينات</button></div>'
+      + '<div class="drgrid">' + DESIGNS.map(function (d) {
+        return '<button class="tile" type="button" data-go="' + d.id + '" data-n="' + (d.n === 1 ? 'درفة' : 'درفتين') + '" data-t="' + d.tag + '">'
+          + '<svg viewBox="0 0 100 130">' + art(d.n, d.pat, 'var(--acc)') + '</svg><b>' + d.short + '</b></button>';
+      }).join('') + '</div>'
+      + '<p class="note">كل تصميم ليه خانته ورسمته وقائمة قصه. الشبابيك والسور هييجوا في إصدار جاي بنفس الطريقة.</p></div>';
+    sec.innerHTML = h;
+    document.querySelector('footer').insertAdjacentElement('beforebegin', sec);
+    views.push('drlib'); titles['drlib'] = 'باب كريتال';
+    sec.querySelectorAll('[data-go]').forEach(function (b) { b.onclick = function () { show(b.getAttribute('data-go')); }; });
+    var chips = sec.querySelectorAll('.drchips button');
+    Array.prototype.forEach.call(chips, function (c) {
+      c.onclick = function () {
+        Array.prototype.forEach.call(chips, function (x) { x.classList.remove('on'); });
+        c.classList.add('on');
+        var t = c.getAttribute('data-t');
+        sec.querySelectorAll('.drgrid .tile').forEach(function (tile) {
+          var ok = t === 'all' || tile.getAttribute('data-n') === t || tile.getAttribute('data-t') === t;
+          tile.style.display = ok ? '' : 'none';
+        });
+      };
+    });
+    var tl = document.createElement('button'); tl.className = 'tile'; tl.setAttribute('data-go', 'drlib');
+    tl.innerHTML = '<svg viewBox="0 0 80 80"><g fill="none" stroke="var(--o)" stroke-linejoin="round" stroke-linecap="round">'
+      + '<rect x="6" y="8" width="30" height="64" stroke-width="2.4"/><path d="M13 8V72M20 8V72M27 8V72" stroke-width="1.4"/>'
+      + '<rect x="44" y="8" width="30" height="64" stroke-width="2.4"/><path d="M44 40H74" stroke-width="1.6"/><path d="M51 8V40M58 8V40M65 8V40M51 40V72M58 40V72M65 40V72" stroke-width="1.4"/></g></svg>'
+      + '<b>باب كريتال</b><small>١٢ تصميم</small>';
+    tl.onclick = function () { show('drlib'); };
+    document.querySelector('#v-home .grid').appendChild(tl);
+    window.__DRLIB = { count: DESIGNS.length, view: 'drlib' };
+  })();
+
+  // ---------- staircase ----------
+  function stairSvg(p, e, o) {
+    var items = [], i, run = e.run, R = e.R || (e.n * e.r), n = e.n;
+    items.push({ t: 'l', x1: 0, y1: R, x2: run, y2: R, stroke: '#0a213a', sw: 2 });
+    var pts = [[0, R]];
+    for (i = 1; i <= n - 1; i++) { pts.push([(i - 1) * e.g, R - i * e.r]); pts.push([i * e.g, R - i * e.r]); }
+    items.push({ t: 'p', pts: pts, stroke: '#0a213a', sw: 2 });
+    items.push({ t: 'l', x1: 0, y1: R, x2: run, y2: 0, stroke: '#e8590c', sw: 2, dash: 1 });
+    items.push({ t: 'l', x1: 0, y1: 0, x2: 0, y2: R, stroke: '#1b5d99', sw: 1.4, dash: 1 });
+    items.push({ t: 'x', x: run * .26, y: R * .42, s: 'الارتفاع ' + fc(R), k: 1.15, fill: '#1b5d99' });
+    items.push({ t: 'x', x: run / 2, y: R + R * .11, s: 'الطول الأفقي ' + fc(run), k: 1.15 });
+    items.push({ t: 'x', x: run * .72, y: R * .14, s: f1(e.theta) + '°', k: 1.1 });
+    return U.drawItems(items, p + 'Svg');
+  }
+  function stairCalc(p, out) {
+    var o = {
+      mode: gs(p, 'K', 'tread'), R: gv(p, 'R', 2800), g: gv(p, 'g', 250), runAvail: gv(p, 'runAvail', 3500),
+      rWant: gv(p, 'rWant', 175), landing: gs(p, 'landing', '0') === '1', C: gv(p, 'C', 630),
+      rmin: gv(p, 'rmin', 150), rmax: gv(p, 'rmax', 190), B: gv(p, 'B', 900), nos: gv(p, 'nos', 20),
+      tthk: gv(p, 'tthk', 3), kgm: gv(p, 'kgm', 0)
+    };
+    var e = CRIT.stairs(o);
+    if (e.err) { U.bad(out, e.err); return; }
+    var spN = { ch: 'مجرى U', box: 'علبة مربعة', pl: 'صاج' }[gs(p, 'SP', 'ch')];
+    var trN = { gr: 'صاج مشرشر', pl: 'صاج عادي', wd: 'خشب' }[gs(p, 'TR', 'gr')];
+    var h = warnCard(e.warn);
+    h += card('النتيجة', '<div class="res">' +
+      cell('عدد الدرجات', e.n + ' صاعدة', '(' + (e.n - 1) + ' درجة أفقية)') +
+      cell('الصعاد', f2(e.r), 'مم', true) +
+      cell('عمق الدرجة', fc(e.g), 'مم') +
+      cell('الطول الأفقي', fc(e.run), 'مم') +
+      cell('الزاوية', f1(e.theta) + '°', '') +
+      cell('طول الجنب المائل', fc(e.L), 'مم', true) +
+      cell('٢ص + ع', fc(e.chk), 'مم') +
+      cell('الدرجات الأفقية', String(e.treads), 'درجة') +
+      '</div>');
+    if (e.corr) h += card('توزيع الصعاد على الدرجات', '<p class="note">الصعاد مش بيتقسم على رقم صحيح، فالبرنامج بيديك الصعاد المظبوط وأقرب طريقة للتعليم بالمليمتر:</p>'
+      + tbl(['الصعاد', 'عدد الدرجات'], [[f2(e.r) + ' مم', e.n], [f1(e.rr1) + ' مم', e.corr.rest], [f1(e.corr.val) + ' مم', e.corr.m]])
+      + '<p class="note">المجموع: ' + fc(e.sumMarked) + ' مم من ' + fc(o.R) + ' مم. يعني تعليم ' + e.corr.rest + ' درجة بـ ' + f1(e.rr1) + ' و ' + e.corr.m + ' درجة بـ ' + f1(e.corr.val) + '.</p>');
+    var dg = stairSvg(p, e, o);
+    h += card('رسم السلم من الجنب', dg.svg + '<p class="note">الخط البرتقالي = ميل الجنب. الزاوية ' + f1(e.theta) + '° على الأفقي.</p>');
+    h += card('قائمة القص', tbl(['القطعة', 'المقاس (مم)', 'الطول (مم)', 'العدد', 'القطع'], [
+      ['جنب السلم (' + spN + ')', '—', fc(e.L), 2, 'من تحت قطع رأسي، ومن فوق قطع أفقي'],
+      ['درجة (' + trN + ')', fc(o.B) + ' × ' + fc(e.g + (o.nos || 0)), fc(o.B), e.treads, 'قص مستقيم'],
+      ['قائم الدرجة (اختياري)', '—', f2(e.r), e.n, 'قص ٩٠°']
+    ]) + '<p class="note">الجنبين بيتقصوا بزاوية ' + f1(e.theta) + '° على الأفقي، وطول القطع من الطرف للطرف ' + f1(e.L) + ' مم.</p>');
+    h += card('جدول تعليم الجناب', tbl(['الدرجة', 'الارتفاع من الأرض (مم)', 'المسافة الأفقية (مم)'],
+      e.notch.map(function (k) { return [k[0], fc(k[1]), fc(k[2])]; })) + '<p class="note">من نقطة بداية السلم على الأرض. القطع بيبدأ من تحت لفوق.</p>');
+    if (e.wStr || e.wTr) h += card('الوزن التقريبي', '<div class="res">' + (e.wStr ? cell('وزن الجناب', f2(e.wStr), 'كجم') : '') + (e.wTr ? cell('وزن الدرجات', f2(e.wTr), 'كجم') : '') + '</div>');
+    h += card('خطوات الشغل', '<ol style="margin:0;padding-inline-start:20px;font-size:14.5px;line-height:1.9">'
+      + '<li>قص جنبين بطول ' + fc(e.L) + ' مم.</li>'
+      + '<li>علّم القطع (النوتش) على الجناب من جدول التعليم: ' + e.n + ' صاعدة.</li>'
+      + '<li>قص ' + e.treads + ' درجة بعرض ' + fc(o.B) + ' مم وعمق ' + fc(e.g + (o.nos || 0)) + ' مم.</li>'
+      + '<li>لحام الدرجات في الجناب، وابدأ من تحت لفوق.</li>'
+      + '<li>قيس الزاوية ' + f1(e.theta) + '° والارتفاع الكلي ' + fc(o.R) + ' مم قبل التثبيت.</li>'
+      + '</ol>');
+    h += '<div class="card">' + shareRow(p) + '</div>';
+    show2(p, out, h, 'سلم حديد\nارتفاع ' + fc(o.R) + ' مم\n' + e.n + ' صاعدة، الصعاد ' + f2(e.r) + '، العمق ' + fc(e.g) +
+      '\nالزاوية ' + f1(e.theta) + '°، الطول الأفقي ' + fc(e.run) + '\nطول الجنب ' + fc(e.L));
+    wireTop(p);
+    return e;
+  }
+  U.defView({
+    id: 'sts', title: 'سلم حديد مستقيم',
+    icon: '<path d="M8 66V54h14V42h14V30h14V18h14V6" fill="none" stroke="var(--o)" stroke-width="3.4" stroke-linejoin="round"/>'
+      + '<path d="M8 66L64 10" fill="none" stroke="var(--o)" stroke-width="2" stroke-dasharray="4 3"/>',
+    fields: [
+      { id: 'K', label: 'طريقة الحساب', opts: [['tread', 'أحدد عمق الدرجة'], ['run', 'أحدد الطول المتاح'], ['riser', 'أثبّت الصعاد']], val: 'tread', full: true },
+      F('R', 'الارتفاع الكلي دور لدور (مم)', 2800),
+      F('g', 'عمق الدرجة / النشن (مم)', 250),
+      F('runAvail', 'الطول المتاح (مم)', 3500),
+      F('rWant', 'الصعاد المطلوب (مم)', 175),
+      { id: 'landing', label: 'آخر درجة', opts: [['0', 'أرضية الدور هي آخر درجة'], ['1', 'درجة زيادة فوق (بيسطة)']], val: '0', full: true },
+      F('C', 'رقم الراحة ٢ص+ع (مم)', 630),
+      F('rmin', 'أقل صعاد مقبول (مم)', 150), F('rmax', 'أكبر صعاد مقبول (مم)', 190),
+      F('B', 'عرض السلم (مم)', 900), F('nos', 'نشن زيادة على الدرجة (مم)', 20),
+      { id: 'SP', label: 'نوع الجنب', opts: [['ch', 'مجرى U'], ['box', 'علبة مربعة'], ['pl', 'صاج']], val: 'ch', full: true },
+      { id: 'TR', label: 'نوع الدرجة', opts: [['gr', 'صاج مشرشر'], ['pl', 'صاج عادي'], ['wd', 'خشب']], val: 'gr', full: true },
+      F('tthk', 'سمك صاج الدرجة (مم)', 3), F('kgm', 'وزن متر الجنب (كجم/م، اختياري)', 0)
+    ],
+    hint: 'الارتفاع من أرضية الدور لأرضية الدور اللي فوق. البرنامج بيطلع عدد الدرجات والصعاد والزاوية وطول الجنب المائل وقائمة القص.',
+    diag: '<path d="M40 160 L40 120 L80 120 L80 80 L120 80 L120 40 L160 40 L160 20" fill="none" stroke="#263238" stroke-width="3"/>'
+      + '<line x1="40" y1="160" x2="180" y2="20" stroke="#e8590c" stroke-width="2" stroke-dasharray="6 4"/>'
+      + '<text x="150" y="175" font-size="14" font-weight="700" fill="#e8590c">الزاوية</text>',
+    calc: function (p, out) { stairCalc(p, out); }
+  });
+  var stile = document.createElement('button'); stile.className = 'tile'; stile.setAttribute('data-go', 'sts');
+  stile.innerHTML = '<svg viewBox="0 0 80 80"><path d="M8 66V54h14V42h14V30h14V18h14V6" fill="none" stroke="var(--o)" stroke-width="3.4" stroke-linejoin="round"/>'
+    + '<path d="M8 66L64 10" fill="none" stroke="var(--o)" stroke-width="2" stroke-dasharray="4 3"/></svg><b>سلم حديد مستقيم</b><small>صعاد وزاوية وقص</small>';
+  stile.onclick = function () { show('sts'); };
+  document.querySelector('#v-home .grid').appendChild(stile);
+  CRITV.push({ id: 'sts', kind: 'stair', title: 'سلم حديد مستقيم', fields: ['K', 'R', 'g', 'runAvail', 'rWant', 'landing', 'C', 'rmin', 'rmax', 'B', 'nos', 'SP', 'TR', 'tthk', 'kgm'] });
+  CRITV.push({ id: 'drlib', kind: 'lib', title: 'باب كريتال', fields: [] });
+
+  function stairRows() {
+    var k = gs('sts', 'K', 'tread');
+    var hide = { tread: ['runAvail', 'rWant'], run: ['g', 'rWant'], riser: ['runAvail'] }[k] || [];
+    ['g', 'runAvail', 'rWant'].forEach(function (id) { hideRow('sts', id, hide.indexOf(id) >= 0); });
+  }
+  (function () {
+    var sec = document.getElementById('v-sts');
+    if (sec) sec.querySelectorAll('select').forEach(function (s) { s.addEventListener('change', stairRows); });
+    stairRows();
+    var _sh = show;
+    show = function (v) {
+      _sh(v);
+      if (v === 'sts') stairRows();
+      else if (v.indexOf('dr') === 0) { var d = DESIGNS.filter(function (x) { return x.id === v; })[0]; if (d && d.rows) d.rows(); }
+    };
+  })();
+
+  window.__CRIT_VIEWS = CRITV;
+  window.__CRIT = { engine: CRIT, door: doorCalc, stairs: stairCalc, designs: DESIGNS };
+})();
+
 // ===== index screen =====
 (function () {
   var U = UI2, ST = U.ST;
@@ -3141,7 +3784,21 @@ var CATALOG = [
     gm: 'مثلث مضلع حلقة هندسة',
     bd: 'ثني قوس تورس جوسيت D',
     tools: 'ادوات وزن حديد صاج',
-    ix: 'فهرس كل الاشكال'
+    ix: 'فهرس كل الاشكال',
+    drlib: 'باب كريتال ابواب شبابيك سور حديد مشغول مكتبة تصاميم',
+    dr1: 'باب كريتال درفة قضبان حديد مشغول ابواب',
+    dr2: 'باب كريتال درفة وساطة حديد مشغول ابواب',
+    dr3: 'باب كريتال درفة سكرول حديد مشغول ابواب',
+    dr4: 'باب كريتال درفة لوحة حديد مشغول ابواب',
+    dr5: 'باب كريتال درفة معينات حديد مشغول ابواب',
+    dr6: 'باب كريتال درفة سكرول كامل حديد مشغول ابواب',
+    dr7: 'باب كريتال درفتين قضبان حديد مشغول ابواب',
+    dr8: 'باب كريتال درفتين وساطة حديد مشغول ابواب',
+    dr9: 'باب كريتال درفتين سكرول حديد مشغول ابواب',
+    dr10: 'باب كريتال درفتين لوحة حديد مشغول ابواب',
+    dr11: 'باب كريتال درفتين معينات حديد مشغول ابواب',
+    dr12: 'باب كريتال درفتين سكرول كامل حديد مشغول ابواب',
+    sts: 'سلم حديد مستقيم درج درجات صعاد نشن زاوية قص جنب',
   };
   function norm(s) { return String(s).replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').toLowerCase(); }
   function match(hay, q) { var h = norm(hay), nq = norm(q), w = nq.split(/\s+/).filter(Boolean); if (nq.indexOf('لا مركزي') < 0 && nq.indexOf('لامركزي') < 0) h = h.replace(/لا ?مركزي/g, ' '); return w.every(function (x) { return h.indexOf(x) >= 0; }); }
@@ -3462,7 +4119,7 @@ drawEccDiag = function () {
 
 // ===== v14b: 3D morphing welcome icon (approved by Ahmed) + splash + version chip =====
 (function () {
-  var VER = '1.0', VERAR = '١٫٠';
+  var VER = '1.1', VERAR = '١٫١';
   var INNER = '<defs><linearGradient id="mxFace" x1="0.12" y1="0" x2="0.78" y2="1"><stop offset="0" stop-color="#fff6c9"/><stop offset="0.2" stop-color="#ffe27a"/><stop offset="0.52" stop-color="#f7c333"/><stop offset="0.8" stop-color="#d8930f"/><stop offset="1" stop-color="#b26c07"/></linearGradient><linearGradient id="mxSide" x1="0" y1="0" x2="0.55" y2="1"><stop offset="0" stop-color="#a5600a"/><stop offset="0.5" stop-color="#7a4205"/><stop offset="1" stop-color="#452103"/></linearGradient><linearGradient id="mxBevel" x1="0.1" y1="0" x2="0.9" y2="1"><stop offset="0" stop-color="#fffdf2"/><stop offset="0.32" stop-color="#ffeaa8"/><stop offset="0.6" stop-color="#dfa22a"/><stop offset="1" stop-color="#7f4a05"/></linearGradient><linearGradient id="mxSheen" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="0.42" stop-color="#fff" stop-opacity=".6"/><stop offset="0.58" stop-color="#fff" stop-opacity=".6"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><filter id="mxBlur" x="-45%" y="-45%" width="190%" height="190%"><feGaussianBlur stdDeviation="7"/></filter><filter id="mxAo" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.6"/></filter><clipPath id="mxClip"><polygon points="34.0,100.0 121.7,21.0 138.2,44.6 148.5,71.5 152.0,100.0 148.5,128.5 138.2,155.4 121.7,179.0"><animate attributeName="points" dur="10s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.22;.30;.46;.54;.70;.78;1" keySplines=".42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1" values="34.0,100.0 121.7,21.0 138.2,44.6 148.5,71.5 152.0,100.0 148.5,128.5 138.2,155.4 121.7,179.0;34.0,100.0 121.7,21.0 138.2,44.6 148.5,71.5 152.0,100.0 148.5,128.5 138.2,155.4 121.7,179.0;36.0,36.0 150.0,36.0 150.0,64.0 150.0,92.0 92.0,92.0 92.0,123.0 92.0,154.0 36.0,154.0;36.0,36.0 150.0,36.0 150.0,64.0 150.0,92.0 92.0,92.0 92.0,123.0 92.0,154.0 36.0,154.0;152.0,152.0 138.0,100.0 100.0,62.0 48.0,48.0 48.0,100.0 74.0,107.0 93.0,126.0 100.0,152.0;152.0,152.0 138.0,100.0 100.0,62.0 48.0,48.0 48.0,100.0 74.0,107.0 93.0,126.0 100.0,152.0;34.0,100.0 121.7,21.0 138.2,44.6 148.5,71.5 152.0,100.0 148.5,128.5 138.2,155.4 121.7,179.0;34.0,100.0 121.7,21.0 138.2,44.6 148.5,71.5 152.0,100.0 148.5,128.5 138.2,155.4 121.7,179.0"/></polygon></clipPath></defs><g><animateTransform attributeName="transform" type="rotate" dur="10s" repeatCount="indefinite" values="0 100 100;0 100 100;-6 100 100;0 100 100;0 100 100;6 100 100;0 100 100;0 100 100;-6 100 100;0 100 100;0 100 100" keyTimes="0;.22;.26;.30;.46;.50;.54;.70;.74;.78;1" calcMode="spline" keySplines=".4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1"/><polygon points="46.0,130.0 133.7,51.0 150.2,74.6 160.5,101.5 164.0,130.0 160.5,158.5 150.2,185.4 133.7,209.0" fill="#000" opacity="0.4" filter="url(#mxBlur)"><animate attributeName="points" dur="10s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.22;.30;.46;.54;.70;.78;1" keySplines=".42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1" values="46.0,130.0 133.7,51.0 150.2,74.6 160.5,101.5 164.0,130.0 160.5,158.5 150.2,185.4 133.7,209.0;46.0,130.0 133.7,51.0 150.2,74.6 160.5,101.5 164.0,130.0 160.5,158.5 150.2,185.4 133.7,209.0;48.0,66.0 162.0,66.0 162.0,94.0 162.0,122.0 104.0,122.0 104.0,153.0 104.0,184.0 48.0,184.0;48.0,66.0 162.0,66.0 162.0,94.0 162.0,122.0 104.0,122.0 104.0,153.0 104.0,184.0 48.0,184.0;164.0,182.0 150.0,130.0 112.0,92.0 60.0,78.0 60.0,130.0 86.0,137.0 105.0,156.0 112.0,182.0;164.0,182.0 150.0,130.0 112.0,92.0 60.0,78.0 60.0,130.0 86.0,137.0 105.0,156.0 112.0,182.0;46.0,130.0 133.7,51.0 150.2,74.6 160.5,101.5 164.0,130.0 160.5,158.5 150.2,185.4 133.7,209.0;46.0,130.0 133.7,51.0 150.2,74.6 160.5,101.5 164.0,130.0 160.5,158.5 150.2,185.4 133.7,209.0"/></polygon><polygon points="41.0,109.5 128.7,30.5 145.2,54.1 155.5,81.0 159.0,109.5 155.5,138.0 145.2,164.9 128.7,188.5" fill="url(#mxSide)" opacity="0.99"><animate attributeName="points" dur="10s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.22;.30;.46;.54;.70;.78;1" keySplines=".42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1" values="41.0,109.5 128.7,30.5 145.2,54.1 155.5,81.0 159.0,109.5 155.5,138.0 145.2,164.9 128.7,188.5;41.0,109.5 128.7,30.5 145.2,54.1 155.5,81.0 159.0,109.5 155.5,138.0 145.2,164.9 128.7,188.5;45.5,41.5 159.5,41.5 159.5,69.5 159.5,97.5 101.5,97.5 101.5,128.5 101.5,159.5 45.5,159.5;45.5,41.5 159.5,41.5 159.5,69.5 159.5,97.5 101.5,97.5 101.5,128.5 101.5,159.5 45.5,159.5;159.0,161.5 145.0,109.5 107.0,71.5 55.0,57.5 55.0,109.5 81.0,116.5 100.0,135.5 107.0,161.5;159.0,161.5 145.0,109.5 107.0,71.5 55.0,57.5 55.0,109.5 81.0,116.5 100.0,135.5 107.0,161.5;41.0,109.5 128.7,30.5 145.2,54.1 155.5,81.0 159.0,109.5 155.5,138.0 145.2,164.9 128.7,188.5;41.0,109.5 128.7,30.5 145.2,54.1 155.5,81.0 159.0,109.5 155.5,138.0 145.2,164.9 128.7,188.5"/></polygon><polygon points="39.6,107.6 127.3,28.6 143.8,52.2 154.1,79.1 157.6,107.6 154.1,136.1 143.8,163.0 127.3,186.6" fill="url(#mxSide)" opacity="0.99"><animate attributeName="points" dur="10s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.22;.30;.46;.54;.70;.78;1" keySplines=".42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1" values="39.6,107.6 127.3,28.6 143.8,52.2 154.1,79.1 157.6,107.6 154.1,136.1 143.8,163.0 127.3,186.6;39.6,107.6 127.3,28.6 143.8,52.2 154.1,79.1 157.6,107.6 154.1,136.1 143.8,163.0 127.3,186.6;43.6,40.4 157.6,40.4 157.6,68.4 157.6,96.4 99.6,96.4 99.6,127.4 99.6,158.4 43.6,158.4;43.6,40.4 157.6,40.4 157.6,68.4 157.6,96.4 99.6,96.4 99.6,127.4 99.6,158.4 43.6,158.4;157.6,159.6 143.6,107.6 105.6,69.6 53.6,55.6 53.6,107.6 79.6,114.6 98.6,133.6 105.6,159.6;157.6,159.6 143.6,107.6 105.6,69.6 53.6,55.6 53.6,107.6 79.6,114.6 98.6,133.6 105.6,159.6;39.6,107.6 127.3,28.6 143.8,52.2 154.1,79.1 157.6,107.6 154.1,136.1 143.8,163.0 127.3,186.6;39.6,107.6 127.3,28.6 143.8,52.2 154.1,79.1 157.6,107.6 154.1,136.1 143.8,163.0 127.3,186.6"/></polygon><polygon points="38.2,105.7 125.9,26.7 142.4,50.3 152.7,77.2 156.2,105.7 152.7,134.2 142.4,161.1 125.9,184.7" fill="url(#mxSide)" opacity="0.99"><animate attributeName="points" dur="10s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.22;.30;.46;.54;.70;.78;1" keySplines=".42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1" values="38.2,105.7 125.9,26.7 142.4,50.3 152.7,77.2 156.2,105.7 152.7,134.2 142.4,161.1 125.9,184.7;38.2,105.7 125.9,26.7 142.4,50.3 152.7,77.2 156.2,105.7 152.7,134.2 142.4,161.1 125.9,184.7;41.7,39.3 155.7,39.3 155.7,67.3 155.7,95.3 97.7,95.3 97.7,126.3 97.7,157.3 41.7,157.3;41.7,39.3 155.7,39.3 155.7,67.3 155.7,95.3 97.7,95.3 97.7,126.3 97.7,157.3 41.7,157.3;156.2,157.7 142.2,105.7 104.2,67.7 52.2,53.7 52.2,105.7 78.2,112.7 97.2,131.7 104.2,157.7;156.2,157.7 142.2,105.7 104.2,67.7 52.2,53.7 52.2,105.7 78.2,112.7 97.2,131.7 104.2,157.7;38.2,105.7 125.9,26.7 142.4,50.3 152.7,77.2 156.2,105.7 152.7,134.2 142.4,161.1 125.9,184.7;38.2,105.7 125.9,26.7 142.4,50.3 152.7,77.2 156.2,105.7 152.7,134.2 142.4,161.1 125.9,184.7"/></polygon><polygon points="36.8,103.8 124.5,24.8 141.0,48.4 151.3,75.3 154.8,103.8 151.3,132.3 141.0,159.2 124.5,182.8" fill="url(#mxSide)" opacity="0.99"><animate attributeName="points" dur="10s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.22;.30;.46;.54;.70;.78;1" keySplines=".42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1" values="36.8,103.8 124.5,24.8 141.0,48.4 151.3,75.3 154.8,103.8 151.3,132.3 141.0,159.2 124.5,182.8;36.8,103.8 124.5,24.8 141.0,48.4 151.3,75.3 154.8,103.8 151.3,132.3 141.0,159.2 124.5,182.8;39.8,38.2 153.8,38.2 153.8,66.2 153.8,94.2 95.8,94.2 95.8,125.2 95.8,156.2 39.8,156.2;39.8,38.2 153.8,38.2 153.8,66.2 153.8,94.2 95.8,94.2 95.8,125.2 95.8,156.2 39.8,156.2;154.8,155.8 140.8,103.8 102.8,65.8 50.8,51.8 50.8,103.8 76.8,110.8 95.8,129.8 102.8,155.8;154.8,155.8 140.8,103.8 102.8,65.8 50.8,51.8 50.8,103.8 76.8,110.8 95.8,129.8 102.8,155.8;36.8,103.8 124.5,24.8 141.0,48.4 151.3,75.3 154.8,103.8 151.3,132.3 141.0,159.2 124.5,182.8;36.8,103.8 124.5,24.8 141.0,48.4 151.3,75.3 154.8,103.8 151.3,132.3 141.0,159.2 124.5,182.8"/></polygon><polygon points="35.4,101.9 123.1,22.9 139.6,46.5 149.9,73.4 153.4,101.9 149.9,130.4 139.6,157.3 123.1,180.9" fill="url(#mxSide)" opacity="0.99"><animate attributeName="points" dur="10s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.22;.30;.46;.54;.70;.78;1" keySplines=".42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1" values="35.4,101.9 123.1,22.9 139.6,46.5 149.9,73.4 153.4,101.9 149.9,130.4 139.6,157.3 123.1,180.9;35.4,101.9 123.1,22.9 139.6,46.5 149.9,73.4 153.4,101.9 149.9,130.4 139.6,157.3 123.1,180.9;37.9,37.1 151.9,37.1 151.9,65.1 151.9,93.1 93.9,93.1 93.9,124.1 93.9,155.1 37.9,155.1;37.9,37.1 151.9,37.1 151.9,65.1 151.9,93.1 93.9,93.1 93.9,124.1 93.9,155.1 37.9,155.1;153.4,153.9 139.4,101.9 101.4,63.9 49.4,49.9 49.4,101.9 75.4,108.9 94.4,127.9 101.4,153.9;153.4,153.9 139.4,101.9 101.4,63.9 49.4,49.9 49.4,101.9 75.4,108.9 94.4,127.9 101.4,153.9;35.4,101.9 123.1,22.9 139.6,46.5 149.9,73.4 153.4,101.9 149.9,130.4 139.6,157.3 123.1,180.9;35.4,101.9 123.1,22.9 139.6,46.5 149.9,73.4 153.4,101.9 149.9,130.4 139.6,157.3 123.1,180.9"/></polygon><polygon points="36.5,103.5 124.2,24.5 140.7,48.1 151.0,75.0 154.5,103.5 151.0,132.0 140.7,158.9 124.2,182.5" fill="#3d1e02" opacity="0.5" filter="url(#mxAo)"><animate attributeName="points" dur="10s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.22;.30;.46;.54;.70;.78;1" keySplines=".42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1" values="36.5,103.5 124.2,24.5 140.7,48.1 151.0,75.0 154.5,103.5 151.0,132.0 140.7,158.9 124.2,182.5;36.5,103.5 124.2,24.5 140.7,48.1 151.0,75.0 154.5,103.5 151.0,132.0 140.7,158.9 124.2,182.5;38.5,39.5 152.5,39.5 152.5,67.5 152.5,95.5 94.5,95.5 94.5,126.5 94.5,157.5 38.5,157.5;38.5,39.5 152.5,39.5 152.5,67.5 152.5,95.5 94.5,95.5 94.5,126.5 94.5,157.5 38.5,157.5;154.5,155.5 140.5,103.5 102.5,65.5 50.5,51.5 50.5,103.5 76.5,110.5 95.5,129.5 102.5,155.5;154.5,155.5 140.5,103.5 102.5,65.5 50.5,51.5 50.5,103.5 76.5,110.5 95.5,129.5 102.5,155.5;36.5,103.5 124.2,24.5 140.7,48.1 151.0,75.0 154.5,103.5 151.0,132.0 140.7,158.9 124.2,182.5;36.5,103.5 124.2,24.5 140.7,48.1 151.0,75.0 154.5,103.5 151.0,132.0 140.7,158.9 124.2,182.5"/></polygon><polygon points="34.0,100.0 121.7,21.0 138.2,44.6 148.5,71.5 152.0,100.0 148.5,128.5 138.2,155.4 121.7,179.0" fill="url(#mxFace)" stroke="url(#mxBevel)" stroke-width="2.6" stroke-linejoin="round"><animate attributeName="points" dur="10s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.22;.30;.46;.54;.70;.78;1" keySplines=".42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1" values="34.0,100.0 121.7,21.0 138.2,44.6 148.5,71.5 152.0,100.0 148.5,128.5 138.2,155.4 121.7,179.0;34.0,100.0 121.7,21.0 138.2,44.6 148.5,71.5 152.0,100.0 148.5,128.5 138.2,155.4 121.7,179.0;36.0,36.0 150.0,36.0 150.0,64.0 150.0,92.0 92.0,92.0 92.0,123.0 92.0,154.0 36.0,154.0;36.0,36.0 150.0,36.0 150.0,64.0 150.0,92.0 92.0,92.0 92.0,123.0 92.0,154.0 36.0,154.0;152.0,152.0 138.0,100.0 100.0,62.0 48.0,48.0 48.0,100.0 74.0,107.0 93.0,126.0 100.0,152.0;152.0,152.0 138.0,100.0 100.0,62.0 48.0,48.0 48.0,100.0 74.0,107.0 93.0,126.0 100.0,152.0;34.0,100.0 121.7,21.0 138.2,44.6 148.5,71.5 152.0,100.0 148.5,128.5 138.2,155.4 121.7,179.0;34.0,100.0 121.7,21.0 138.2,44.6 148.5,71.5 152.0,100.0 148.5,128.5 138.2,155.4 121.7,179.0"/></polygon><g clip-path="url(#mxClip)"><g opacity=".5"><polygon points="32.7,98.3 120.4,19.3 136.9,42.9 147.2,69.8 150.7,98.3 147.2,126.8 136.9,153.7 120.4,177.3" fill="none" stroke="#fffbe6" stroke-width="1.5" stroke-linejoin="round"><animate attributeName="points" dur="10s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.22;.30;.46;.54;.70;.78;1" keySplines=".42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1" values="32.7,98.3 120.4,19.3 136.9,42.9 147.2,69.8 150.7,98.3 147.2,126.8 136.9,153.7 120.4,177.3;32.7,98.3 120.4,19.3 136.9,42.9 147.2,69.8 150.7,98.3 147.2,126.8 136.9,153.7 120.4,177.3;34.7,34.3 148.7,34.3 148.7,62.3 148.7,90.3 90.7,90.3 90.7,121.3 90.7,152.3 34.7,152.3;34.7,34.3 148.7,34.3 148.7,62.3 148.7,90.3 90.7,90.3 90.7,121.3 90.7,152.3 34.7,152.3;150.7,150.3 136.7,98.3 98.7,60.3 46.7,46.3 46.7,98.3 72.7,105.3 91.7,124.3 98.7,150.3;150.7,150.3 136.7,98.3 98.7,60.3 46.7,46.3 46.7,98.3 72.7,105.3 91.7,124.3 98.7,150.3;32.7,98.3 120.4,19.3 136.9,42.9 147.2,69.8 150.7,98.3 147.2,126.8 136.9,153.7 120.4,177.3;32.7,98.3 120.4,19.3 136.9,42.9 147.2,69.8 150.7,98.3 147.2,126.8 136.9,153.7 120.4,177.3"/></polygon></g></g><g clip-path="url(#mxClip)" opacity=".8"><rect x="-100" y="0" width="76" height="200" fill="url(#mxSheen)" transform="rotate(20 100 100)"><animateTransform attributeName="transform" type="translate" dur="10s" repeatCount="indefinite" values="0 0;0 0;330 0;330 0" keyTimes="0;.52;.76;1"/></rect></g><g class="mxdim" opacity="0"><animate attributeName="opacity" dur="10s" repeatCount="indefinite" values="0;0;0;0;0;0;1;0" keyTimes="0;.22;.30;.46;.54;.70;.78;1"/><path d="M34 194 L152 194" stroke="#63d982" stroke-width="3.2" stroke-linecap="round"/><path d="M34 188 v12 M152 188 v12" stroke="#63d982" stroke-width="3.2" stroke-linecap="round"/><path d="M34 100 L34 194" stroke="#63d982" stroke-width="1.5" stroke-dasharray="4 5" opacity=".75"/></g></g>';
   var reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   function staticize(s) { return s.replace(/<animate[A-Za-z]*[^>]*\/>/g, ''); }
@@ -3586,7 +4243,7 @@ drawEccDiag = function () {
   var FB = 'https://www.facebook.com/share/1U4yKNWrGT/';
   var TG = 'https://t.me/SanTo0oX';
 
-  var NEWTITLE = 'الجديد في الإصدار ' + ((window.__MORPH && window.__MORPH.versionLabel) || '١٫٠');
+  var NEWTITLE = 'الجديد في الإصدار ' + ((window.__MORPH && window.__MORPH.versionLabel) || '١٫١');
 
   function sheet(id, title, bodyHtml) {
     var old = document.getElementById(id);
@@ -3612,16 +4269,13 @@ drawEccDiag = function () {
   }
 
   var WHATS_NEW = '<ul>'
-    + '<li>أضفنا أيقونة مجسمة بتتحول بين المسلوب والصاج المتطابق والكوع.</li>'
-    + '<li>أضفنا شاشة ترحيب متحركة، وتحت الاسم اسم المطور ورقم التليفون.</li>'
-    + '<li>أضفنا شريط سفلي ثابت في كل الشاشات: الرئيسية / الإعدادات / الدعم.</li>'
-    + '<li>أضفنا شاشة إعدادات: المظهر، إخفاء كروت التعريف، ومعلومات الإصدار.</li>'
-    + '<li>أضفنا صفحة تعريف لكل شكل قبل الحساب، بتقول الشكل بيعمل إيه وبتديك خطوات الخانات.</li>'
-    + '<li>أضفنا رسمة لكل وضع في القطع، بتتغير مع النوع اللي تختاره.</li>'
-    + '<li>أضفنا شاشة الدعم والتواصل، وشاشة الجديد في الإصدار.</li>'
-    + '<li>عدلنا الرجوع: زرار الرجوع بيرجع خطوة واحدة بس، وبيرجع الشكل اللي كنت فيه بنفس الأرقام.</li>'
-    + '<li>عدلنا أسماء الخانات عشان تتبع النوع، و١٨ مدخل في الفهرس كانوا بيفتحوا على وضع غلط.</li>'
-    + '<li>عدلنا لينكات التواصل عشان تفتح واتساب وتليجرام على الموبايل نفسه.</li>'
+    + '<li>أضفنا باب كريتال: مكتبة تصاميم فيها ١٢ تصميم باب، درفة ودرفتين، وكل تصميم بشاشته وخاناته ورسمته وقائمة قصه.</li>'
+    + '<li>أضفنا في الباب: المقاس الكلي ولا فتحة الحيطة، ووصلات الحلق (عمود كامل ولا زوايا ٤٥°)، والعتبة، والخلوصات، والمفصلات، والقفل، وكلها تتعدل.</li>'
+    + '<li>أضفنا القضبان بالمسافة ولا بالعدد، والوسّاطة، وشريط السكرول، واللوحة، والمعينات، والسكرول الكامل.</li>'
+    + '<li>أضفنا سلم حديد مستقيم: الصعاد وعمق الدرجة والزاوية وطول الجنب المائل وقائمة القص، بثلاث طرق للحساب.</li>'
+    + '<li>أضفنا تحذيرات السلم: ٢ص+ع برة ٦٠٠ لـ ٦٥٠، والصعاد برة ١٥٠ لـ ١٩٠، وأكتر من ١٦ درجة عايزة بسطة.</li>'
+    + '<li>أضفنا تصاميم الباب والسلم في الفهرس والبحث.</li>'
+    + '<li>عدلنا الإصدار ل١٫١ وغيرنا نسخة الكاش عشان التحديث يوصل للموبايل.</li>'
     + '</ul>';
 
   var PHOTO = 'data:image/webp;base64,UklGRn4tAABXRUJQVlA4WAoAAAAQAAAA7wAAEAEAQUxQSD4PAAABsIZtmyq3zfvNzFlJiUxhY5jTGsKMDTMzOilzoMwNMzMzMzMzM5saM9vSnpn53h+SnGr3zOhvREwAkirOOPRonbMGfdzCAlhy5Mgf/nDUGv0AQJz5v4m11hU9OyvZJbYoasBRF5/05JzZs2bNnXDvv/fefNkCxn4vsdYWhXP4vq5WOJNNYq0VANjq4khSSSpJTn35wYPbYI3pItZaa6wVdL/kyiM2PnZs12PGjt1oKXQ1NofEGACQNY/6x2VTGeplGWKMMZRlILnglS0BQCDoUVZcftQv/7nPeR988dl3MYauMUz68OGT/7jdUgBE8kaMABi4+1lXvTqjJOkjF1WDLyPHHTFqTJsYGTRqzJh1R+970WvTpswMXMiusWeS1Hnj7t6nBhgr2WILAMvseuG37KoxRn5/DaQvP7z7rns+C977wG5jZAwxRu05xhAjSb5/2XqA2DyRGjBozb9+SVJDjJH/b41cZA0xRuX/WWNQcvbvR7ehMBlSWKxy1APjyeAje1k1hhCCdmVva/Tk7JuGQUxuGAtz7AckfVBWbPTKN//UBpsXBm6H+wJDGZTVq6Ekb+wHmxFSYMgt86leWdXe8/0NUcsGa7DG+2RQVrh6jt8URR7YFrTs+DE9q95zwiawOeCAkdcrA6s/cPwPYJMnBkv/9iuGwBR6PtXPSOIE2O2TyHpkGoM/CC5tBvb0hYyBqdRwImpJs7XWq8mgTGbkI0UhCTM1/Ik+MqEa5+2PIl3GmJ9OCYFJLXl/P2NSZUxxKRmZ1hhnbQGXKANzDcvI1Nb5R1hJkrH2GvrI5JZ8YiBMiqQVZ9MzwTEu2CRJUsP+s6OmSEv+EjZBBfaepoFJLnl8igz2nK6eafa8pVUkNQZ7zKJnogM/XBKpMbLqLHqm670lkuNwET37UBZDJqv2pRwO/tyzLyUYMfLHnap9p65DOzT2paxcEwPT9W56jBlLlgn7IDliRvzy5MkM6XpzYGrglgQ2f44xTXEBz3SC5LpWDH1bQ5JIPR42OQJpwyX0CVK+eycvgyQHQGH+pEGTo5y7bu2kZ3cQSY6YAjvMYHoib4fB4EMc0gMrgz9hTA47R8EK0ls4u7TUcClDapSzlxFj8If1YdIC/Pt8tMlfGVNDjT+Dk+LVDWETYrDUrieHqSMEjzCkhxOHiTUbFEipw3F1DTwX+MGH1NREvtMqBmkVY69lh2r9JLQ9xJCe0+EAkxSDYa/TaxkuxDFUpudfXdJqsV5njIH3LIZTNCQn8JU2I8n5Gcugn69izeNMj2p9NxRpESz+sHaQWwKjJzEmh0GvhZOkGAyZ6tlxIrDROxqY3sgvV4NLzM6Rn20HHNtJZZLeWwI2KRa/5xOjgc3r6pmmT1cQlxSD313TH9jigxiYJu3cH7WkAIPbMfjSKYxMtOfJKCQpAox4nAxM1/NLi00KZO+J9JHJjpy2GVxCBP3+vZCBCVfPn0hCRBa7iYxMep1nw0oyDNonhsDU3dUuJhli8Shj4jy/XhUJMfJ48gK/XT0peCwDvl4lKe6N9Om0kQmxGD2LmjiWPCohBbaflwF6ImxCtp6TAfxdUrafnwO/T4jFSt/1rcTgGcb0HZ+WR7NAkvJ4DvwKSXkyebGTzw4QSQUcTk8eyUfbkZL9qUmL8Z2TJ7/ePykHpU254EfYbsYeMMkw+OECJl315iWw7RhIMgT2Y8aUMfKWJZBSgX2DIWla8pYBxqQDFmfRJ41a563tRlLyM4a0UUuehaT8MnmMnDpYJB3yq/Qx8kbYZAhuok+e6vwNxCXCYNmZ1OQx6K0oEmFxOCPTHzltCxRpMPapLGDJ600hKXDYfD41B2Kcvg1cCgo5OQZmYZ3nOyPVJwVuYiYE/XwFmOozssQbjHlAz+NS4DBmYjaUfHgxSAJGT8iGyAWrw1RegYPmay7Q8xewlSYAWu1/6DUXAp8WVLexzjhrHU5nyVxULlwNpprEoMeldvqSIRsYeTxcNcGYIdtf/dxF+540ZT5zMupzMFJBTva/+4Fp7FFzQjnzB7AVVMP5JDXGqBqZmeVYKarH2MXv0Q5llgZejlrliMMhC7wyTyNfaRFTNUaWeoYls2Xq5iiqxmLr6DVXNPBv1WPkPyyZrZ63WisVIy1X5837K8NWi8GAj+jzJeq8HeGqZj9GZmzJ4+GkUiyuUZ8zdb2pVSpFIE8z5EzgpLVhqsTIGh3UnFHPA2CrxOFiRmZtnadaUyHOrD6dmjeBz/eDVEeBSzUwbyPnrAFTGQ6jJzF3GLgnbFUY03onPbNHz4epCmt+yqD5w1csKtJg6Pv0zF7lwh/CVIPFzj5q/jDyRLFVcRTLPLoLlXF0Ln29BKQidteQQ8q5m8JVgsGmHSFmECNPRVEJruUMlsxhz5dqYipAULxBn0WRHy0HVwEY9NOFqlmknLUDiqYzGPhSB5V5HHgOnDSbxYodDMzkko8vbkyziRT3M+ZS4DejYJsNgsFfMGZSjPEAuKaDwe6dQfOIJU8V23ywcgPr2fTQAJjmM/KDcRrzKOh3a1YBChzoY8wi9dxDbAU4rPoZQxax5H9gKsCYllvV55HXd0dAmg8t+DMziYHHwVaAw4YzGDIp/rwSYGTPGapZ5PkvmCqAwymMWRT4CiDV8NOYR8rZI6riOGoWUbk/XBUYjJhMzaLIc8RJBcDgNwyZ9CpMNcgq8xhzSDl1ddgqgJE/az2HyI4DUVRE2030ORR4V81KFaCGHTtizKDIcWvAVYLFml/SZ5By2taoVYK42ukMmkEh/q4iUMPOcxnzh57Xw0klFNh1dhYFvjUctiLWn5hHOnNruEpwWPHzLGLJX6KoBIuVMqmu17SIqYYVP8sjz7eGoiJW/iqPYqhvClsFxrQ8wpBDLDm2GlBgvw7NIs+XBkKq4dgyj1TjaJhq+G2Mfaw9FqrmECN3qwaDFaaQMYcCz64GWFxRn86YQZGvF6hEgzGHjX6TMX9I7glbBd2u+SVD/kT+B64apKjhFpY59PeqgFi5NY/+URkG/Z6g70s5bPAdQ9/qUPXahzKm9WrW2ZfC8h/R96UsdiiD9qFEFn+Cnln074owWDcGzaMTKuNGBmZxfRRsM1i3iIUTwJoxncocVs4YBtMEgkUXC4vbGDNp5grNIBi+8QYbdrvBekccX8BiwznMY+XM5ZughiMnz57Vc10f3K8f7mHIpuGN14J+H3JRVcln7grUPIp8vgZpLHFY9i56XUQyROZz0NNh0NgOW7zAwO8bQj5x10az2HEy68z2qPNWajCLnaazZL6XvKoQaSAj2GUGA/NdPXeBQ+NaKQ6fTs+c9/yltY1jTdulpDLrA6cMg2kUZ1uvYl2Z954PDBRpEAN3NevKzC+5Iywa02KV21gq8++BfiINUcPGn9Mrc18j71gMDVHD0q+xzuzXUJ4AI2hAh1Vuptf8K+Mj7WLRgA4bfcLAPqDn6aihAR02+ZYl+4CR32wA23tisdk4eua+BlLDL+DQ6yL49Ux65r6SjPxoCWN7zRT2NDIy95VfPtZRzlkXBr3ucDh9YO4rJ62PJ3kBLHrdYNNxZWD2B14HOfy2NcX0mjGDv2Fg/kf+zVgr6H1jcDpL9gl+DCfW9JpYd/D8yL7BRbAi6PXFTnyrTu0jvOmMoPfdT77VyD7CjDVhe08cNpwWtU9ArR9lit6DtJrHWPYNIi9DI8DJjgsZo/YBlBM3FtcAMNjuNZIa8y/yd6g1AgSL/+XVb8mQe/S8Saw0AiyAZf81kyH3Sr42WGxDwDgL7DyNpeZd1LnbwDUGILaG7f9HDVmnnoeiaBRAHFb580zGrAu6N1zjABZY58YyZhxLnipGGghWgMtYz7g6Hx8E00hAgU2msQzZFvjJSo0GYOsnyFIzLWrn6MYzWOLEiWTMMy15BGyjSQGs+E/PmGUsea41jQYYA2w5iTHLAt9bAtJwgDHYaLzGHNPALcQ0AeBwVCxzjJ7nwjaH7MQy5phy8hBjm8HIMk+wrhlG5WUQ0wQwGPw0g+ZYCGe0wTQBHAbfp/SaXaTnVYWTJoABfjeHpdfsip4/tS3NACPY9VUyaG6xkyfC2maAOCx3yqdkyK3AB0YtCWkGoAasdvB8xpBXJL95fUOYpoC1wDFfMLsj+UF/sU0BsRb9dnmSQbOKoc5zUWsOAALU/qmlzypGnbohas0COIvryHrIKXo+toy1TQNrlz78fdJHzSf1vKnNSdNAgNXO/oZk1FxirOsvYJoHpoAsf+43c8momUT18zeDbR7ACNC+wq8/IH3QLKLn20NgmghiAGCZMyeTwWsOMfDZVmeaCICIAzY575nIstQMYuBpaLFNBcDUgH4HvUwGH/MnhvJPEGkyoKgJhu9zFUnV3GEM/oJ2kWYDTAHUNjp7MsmgecNY8mewzQcYB2C54yd60kfNGXqdtCpsBQBiBFji2OemktEHzRcG3lMTqQIAYgBscfd0UstSs4WR57QWUg2AcQYtWx388Bwy+Jgr6vlXFFUBiDPAoPV+8gDJGDRLGMK8zVCrDMC4AkD7JmdMIhlD1Pyg59ODYKsDgLEWwNAjb/6cZPBRc4Mlb2g1UiUAxBgAS/z9wa9J+jJkhpY8Aa5iAIg1AFY9883pJH3pc4IxzN4RtnIASOGAodscfvJnJH2Img0M/GIIbAUB4hwArHrYZW+RZAyaCYx8ejm4KgLEusIBbqkD7vh6IUmqj5oB9Hx6KKSSuoq1Akj/lX760IxOkup90NTRc9wuxlZVV7HouuqBJz05oYNkrJdBk0av41ZFxYtxBgBGHXLZW5MiSV+WUZMVOzln7aoDILYoHIARGx54+mP/I8ngfQiqqqmJ5LO71qT6uoqrOQBY4gf7/ur2mew5dqupUE47bmkkVKwrLAC0rbLjfhfe89Bk9cruY4whxKjdV1aMs7cGCklHVzHGWnQVM3z90Zv88bJ7J06bMofdx+59WZalj91rVWgMnbwNziDFYow1gh6HrDRi05P+duEbH34wNcYQYmCP2m0oG7BehtiroayXdU9y3KYwSLmxXQ26b196ya2OGzt27NhjfnrZE489/uhzU+oLOzo6FrL5ld3OeeCPI5GHxlpXFIVgUdvbFm8btOmuO+600047HnjO9df09rVXPTptzqxenDvhnqtvOH+/bdsBkwc9Gmtd0b0VEcEiFq7X7aB1Rv6wF0et0W5rAFBzyFUxxhjrerTS+wa9LcbYwhn0DFZQOCAaHgAAsIMAnQEq8AARAT6VQptJpaOioSgTXQCwEollbvx8eyUZEILNaPVsuzjU9lZ0dlL077jDnkNOV6K71ef7z5wGqW+nv7h6SfKP9h4a+cL6dLaOX+8CQBlQ8u9QL2959H3Xd7bx/mvQR9tvsvmc/Xedf9J/g/YF78rxXfVvYF/nH9g/9P+P/Jn5Y9Dr6J/tPYO/mX9y9OD2afuN7HH6zf+NEmgQeA8jSXBEx9RW772tbVtOXaJpEivGf+drdtIv5MHhBwta9EoDiUgB0tG7PrwNuQjV4Y3h3T+oKZDpha3TvMFNDSCkajbBhkRktmKhrW99s1qeBWi9P/ezCky4faUMNo8WoaF7IszVZ3+k6/r3vkivGkQm/13pqtH/x1dUi4R/KdKKtySnf1Olx68AnYUqo/8rE+i1ixO4T9Rr8ZZ7f/1xxj+sY7vCq1/3TQy/ZDfwAGfol2JEDV8HFf8/t8nrc5c4T5oN85zHv7V0Rf//bnQkhc8PerzmztzbIbE7Kxw9SGdfAjiCWdVxfnhyPcFPRqkIAWrmUPPjZMVhOs7ghox4NTGyutUPBw0LgG1VIu1ikUj8vcNdEGXE8Wz6tm9sS2Fio9XuHyNHoQ07XzqQ2mvO0dNYLYHrmvT+MBA/dzScolgBnD4uC8R1r4RvrjNYmcqv4j6AT3qAUK3rAogcbE+f+2bFBslzSZ7r3Nr0M2tcvaSC9Mb3VIbxkrei5OH2robnmpPzVoK5G2dlU8QbkueMyts/+zc6wNymq6klydeDhEBfNmZBzP9hdoZpqqFZCQLEaEFKGD2nslDe65YoMA6YoefnyErP+Pu6KuCbqkQhUwFwDCR+e784Q8+l1u58qFu2ixA8segkkl/HIL0sPyQoJrCo0LjQs523Rry5dkVqQj1xNBB+zCMzh7mLg5fIhQI7IqRRXl7GffEsfxGyhEBZSW9pLfbOrORZ2NQ6Pryx8+9cgNlI2w2eA3ZazN8BOiFE2hz6bGrpbAEA94H0nnxIMAV47vaLOr9TKmh4xiuein5mhHYVdgpeuKN6MPFKK8C9LJu+3qfyF+tD3NFYRBe3blEf3aEIY2DSQ4DZI1w0ZzmarbuD8U4KY5ddLUSCxVxqOIPlvmaL/R+E0GCpb2MvNUiTq4XnExyiByulYg/JgrSHqfiK8+Xq73bGNJ9416OWaFC5Br57agf/ZIhpbrRb/RLIdwArWupnp5X+V20HguwhgMElsrM9MU1HHyzjTwfTveuj5W8nz11jyoer7KgprymRlS6CwfwRPAYIk3XtLcTlNSCnngG84XFCDgbTbCHCCbfUB7M5w+t5oR2odXiiSg2eiyft9d5/oZ3NlgisXVPtqk8a4ZMpUQEYPutyIAT6e9BVtqPbT/Y2ehU4EJd5dfWkviBxE50kLL6mS3DUlHwgHd0AAP7NCQfzRSUHQ6bUxGQXjGC1OCso7XPRk8PLMjCT0QDTq08eo/00rIRL0ZbIIX34yepHLgIn//clkPVgaUf6q96w3OYAT+4Fo+YGn3PRzhPHfYUdieM8Zxl/XEj6evU9hR5vohln+eAC/A+GzrGE+sy3mrsun2kbZHPUjHtp4Lkps87+Fy4Ny2NvxZ69XptEIpH1VRM8xx+F3x0jAD9nmlNzPiOssghGOE/UfsNg1yoSjT8TF3yjS81W6vjTw4iNu58jA0aN9KjNRZ3yBBGg/Y6BcbbL0UjooaqVQBTrTIF1D/ge54OwElsfRC7t/4qd3WTEZw6y4xcmLe6PoEyJAfs4mh/1270QoPwookIdYRQB4SRtsH3hnmCGUfQs6n83YeOhdpq8yHStnJni0AoHQ9y28F1IGvOEUqGQaguneNNZKYIpNLp5CQ2cRUTyLEScG6F+60pvbgNk5djegJiuN/ZGi0hAZXqsqpw6ywUvdUjHRSTQQSY5Us5gZDnKxen9/ywCzv0yeYLbfT27ZCGi4rGliJQa33Z7XBrrYdn1s5p//ruMV0GUM2KqQYdCBuiNULVTCzAWFEHPYaAyu1C2Rtxs2WvAQdpQTHgfl6j/9+7KuvoCvLQ2+1E3J1ZVtopKFfSWwcuVNJHEeiiLDBSPkgFN4buGEpK7AFMFsu69E/QzqSI1EJVGLyZjwJl855s+pK2ZVAImUp7yXJI4+6Wtfm/0RL25bftLPifYcZRcaavG/jS45L0MXIxLtZBY0lCAOF/fOP29J8AAEH5wv8fL4SSW0uS9i4348UxePJebf/eINw64TAVCUI/RcBiRGhkvnB6GOSlpti9mqNsVkYwkF+L+nIOeMxl1ejDkLh4KPvc9MfAjxLSy+6Rz2gcd5mw6WmpZ/krZEjh3zIp3X+WqO/SAiDSbcaggKkHEzto4wzJZpuAPmHuAtpuBaRPr/kgfom7M5bkqBjFCYutTbp87m3YtKwzoLknqRsfcNrcPbfqWXm4WlzA8tXSYu0C5UEzG26VV+vYAp6QQwDvid6BVpx/UUM+2XBtwug8/ypvUBa8ylOR8kKcFwFwp0SQdPaVF7ioVbnLl6mlp0e3I1r0Aqyo7vBfW73jFf8xxQ5om/O6bBQ+KvTr74TH2xQ8/7aux8tFPy1dwq2a+KvxV/W33T/mlcxVfYa+ySbVfZ618ivucDqOEXMwTwWUoueLt8FZLOlBX02s+oW667ASmuu7ulkeI2utyaa8zDC72Bm4xLrG2erivwbKrq5xbrwfow03SqCUs9qnRQwl99SyyYhWzQkDq9q4/vsCZCW3INIGeEZO+ndmt9+MlEZR9c6dRhzYPSmCMB/GyPhn9IdhWvxvEgwtMUi0EXlzHmcTPvq/3lC94VxdNVeqnFmW0nMs1caf5bELrtdCZY1UfEM8qAtJaqT4ZYiagBQ4SEEtkcRdmBcNBBUKhdCJxMZ1RixBWn8TjFSD0Ib3cNx8wzddLzvdtq4nkqaH836gGw7trn8b4uf+COPHzewzRukIIi3fJuOqM/yuD/FOoT5n78Tu1zIpRNGOZ3LQgz9NwBV9OX/OPud3UGgXsdBwXZNAUgbuUZF3RKw+3oQ5LJMOnDEo7wYGNkkBcUgGWHspngQfxPrYWMCmHO3Hiby0+twUHBhWiGZFzZ7bMINXIO2afXiN+RC/lz8jd3oILDr5BWqYJgIQGb5NiKktQSyLlRHYpewJb+Dfa/iFzPaNd6feXnAO7YjwrDlgn4sFSxT4MIyuZWeDjCmujPoKFZ+WhYn3APUUMZW5wSfgG5PZNGlEWyuRA1M/kDg/BB5giYwhUx5LqWrMOYXmeVpU8oZwPGjPpYzJhznb1+X68D0kmOksPXfSc7Gp/6qrkcCCsTge+0LvXG7DQZOPwBHgd6tGfBDkqsVoJagkAwk5o9Vf2z2rorD0A6ik+DJGtpPQ28Fw+X8TCa4PfvyB91sN0A/CDn9vrh8SqaD2lN04LKKTPsB1FK/97PpBtxeWtxp7T0Y1g4V2FETFGQeI6zlsq6h8TIDfsaAZsUleFIwsyWykW0neIBmkMKEH7r6JLcZhTk/nfHFLm9WsgjfAPU+Au6sK7Fyw5fmH2Ti275U82SoU+0tn8lN4BAjVw5a3mpJqgniBjm3/6NGSCAMdKUJWEo1N5gpA0+3PbBIg19WqExNBvXo/yzaJCSVe+QXkPJKEzyqCIBYo0Qve8ekWHkN+TLrOrONgRgazGqfnaQ9qk50Sd/TIoHn2LYw73KSLECvQpAM9tHf2/4ThjoId93EdwMYxVtdN5cuiKJrSJ32gAAAvsjjhQewo+8RJr9uBl2SFdX0qAt+R+Xn6rNiDT+SGOYKAqQct3fzMJN7SmmEitVSztLSFe+Zq5NQDxECKOdq/KP1L8STxqrhwgLmPYrDjsPfNTXiMRlKOJ5jBwry69B3l+DMCygMS/dAXDcYoZ9s8mYDIz19qvIXJ7Um/Yo4ITofT2f2l8fz/X47+cEf9DZ1dUjgUJdBEM2a1nMPA+FBd8Pqi4QK39+7UzR89IawaimiO5UM3D1yekybwYZq9tfAlnQ8nmR227nDOlZDl+yurtkpUAhxn/ngPSm6K9d6jUi9PcMDWiXTJrjberjb6GGiFnNlueLmCYl7nXOj+20P8BIP1oPWJ5BuJ+yUEGQkucVXJ3fgbCWDxVxY8ui/WpRaRhUo80B+klSizaMgRPm4gCj0COxKI88Sk+xzCKexRi17lgvp8A+KSaKikn3or9c0ttBc6Di1llpoU61O4ddcVPZ8vwyjz4+qnsnUDF9jHoDO74iTAlNlA4z5+y2GUERnBME7XlLuZu4pSbih8upFUW19HaEGmo0S0abLcB4cqmAmP1syGxbNEVuFbSZZt/r3EN7ZPJ0L7LB0TQR6eGToNEGTqR5nA5h0XVF9x3QXCyBLDE+rMA1AeiPa3QxZK4qlHautIXQVKpYvAgzFVoQYawcKw88YNr69GVXRSy+dUVBUfz3ii8Lwt5pnwUkIoehUzCSak7MA1PsOEsmshdCga/2AVEigvHSCTZR2P1c9RujrflN9Xky4jvHkrkJqT1QNwi/9U0gbk/1dXB/+vi1SVv/leWEK2+mQluoYOMsiXuTuQT4+oaGUWhRqkdaZqG9+pc4hrb5gTFT0/V32iR3kw/L5lmB1XJhMjDBqcv4wt7Uhi543R2gJNOQ/5qSNcO8hVJcPuyASdD0CsESnJjVZ8nL3d5SvaKxez6SEVV4gNvxmzwQWJ3qqAI/bUyGo+MY92/QXrECz3ed5koJD5X6/VMw1+dpIC6a8Qmc9Jl39aZZC3XZThjrHyMTiMi70fZLE2moioKHgJPKmltssES8veDUgHtWkkqxMzkOEif44kiseqOwYs3oRHzSalE2WVA6Ex2jFd3qn5ofS1aDs1nDxYw7hYwApX7scCar7BRtJOu8yrxIsoolt1tQvRHbOAN1yTFbKsu/GryJ9tGxEevqBlHLJB7I67296a22HyPHoHzmq2I4eg7fvpywbdBmgim38zmjD5h1v2dlvuzI2r53Ltped2zzedPsjJYlE8E0lxoCRb7loaEAg6pQYA0ESHNYzLittBwyxTeQgiZ3W3x76ILm7KVSW0sIkIti2qcexpDXXx/1f+GgMUyxv5xR4AzzMtgo+ll+c3RYJ9RFHTt5sbUBHHVyNJi0Pv5CBmp86lrLFpOuSeQrrUoDe7Ey+BOoGJIldQFLmUBKdxigSnWqQYzo4uAWpWSXokijF2+oX8DbHZI6E5WNNePp1U//nhjUOLZgJ+lPy3+TgLYoPA4wxHjYnm4TeV7ai7F8Me7ctWj5J1F3YjeOMe2ffz/FZruiHyJNn1esb/8C6pLxL6GSUmB6dbTZMHCmQmo6RRR3AkuM3mZwH+uMLN68RSiVgYQTlTDfrsN5F1lGSX7iYpMT4Z+iYh9YAxic3St55Rri0JX8I9dmT/UDMkaWV7m07aj3renNKi6u2xYW7vyZGZZg9wR5DAINNwrSAQtZXN9mXiPAp8dVLdFItbj9K07R4Bt7/ss8+4mdboLpFvZp0Ue7BbjBErXXBD385vWOAaMonj/NAdhAfKEvY6843w//gZTaJdIqBPNhczgfxspvLd/HMxAwx7ChLk+3ioplQqeZJVo1dJsUFMiBM0qv4gWYPds2dndmYXLgzVRFrXplsiwf2Wdd+p1bHzTQF8U6U/B3rMC0JZgz+AclVXj4FngXC/0y9f8uiDGrC83rCTLKZzlvJ3FSiJdx0nMkMcK2WYLBKW053JA9Su49puUBezvk5oPEerT5eQ+5LSeb0UaJRfocja3I/Sf7I2S5Tuh0PKKIXshv0MP129ypU9UiR+nfYVExi13YWwZORbkfkGsc+G5yFGJtD6kppV6C7v2/R44/fWWyRT6hygdEMq1mTUWUEsJQEF2IlChHeVwZm1WAGKIjtP18RP2juojtVUq/EjtEDa9dPcRy4XbdJIUM8QEr+PtDbDL9YDVUpYnmGEd/qubYO30FNbTIhqgDVZ8HOAsaajU8WcBxfzgHHMYkSkkmfTemp8DaRTd7p0UU529CwcW23Cj7wBj5J+LQ8Ra0RujJfD75UEtEapG4Svkwe5wETFfwhuiI9YJnEZCojb1Cj/I2LWEeafxSeCsfLj5G4oxaDXYoGOlgfTU/M5UvuPnLjkAxxU2lp8rsYAQuopYecfF6+x4XxRzQfiOF3/FehRpJUtO1tJjQS3R/o0OSVZ0OfgEiUKxYfFwR1MA9RQaoU4N5twD4hZImiTjSnpEHFXK77HsxijVJgoMFGjgNeJJoXE/5IHl5z54YkwRjdbYH2ke90AJ8wwFyjHpPQ0Zk77xqfC4nXqOVgPno1TqTYyOwrGPSaExGyUeXW1Ez/CcSt59awuteUjn7o/7fuoH7Ukc3nZBCQUv4Zse4F472Gwzzuw4XutW3jKpry7M4Vh5kedwMQEMNzMtRlsUiRiBCOhMSRTz3mToOImaXK3nIpCQkJKssBkEhyx1YAjfEbSAR3Yn7ibY1TZ2Jov8PidsNInlyj95pzuWSS33BsZYD/zc343AwnF7f+RZYVBIkLTQrU9mpyg/PUZe7d2ZM+8Bt22NT/u047qvp7r7EK/yHQUznMez9Os6YWg427+lMdiMXheQRDBUzbje51WgZfkEFxArEHmMLs4aOr2UJP9KkNdXbLUE/owAuerUZTAoJmEUVMhGII+Wu+DhbKVkIzeXtbMweJaBK408TVEnMOLRkx9npHgt8zA71SaXP8gkJ8zgJsxzUORB7RKK/yT3YUGWz/SNPvFoAWeCgM8YO28ytlXTt6dn9kp+jzuRrSVe+N+sqfeZ324tzAknqvhinFNe7lFKzi7yY/+qPAVS08qB0oEFPKKpA6q2s1uSq4KMj8+6/EZDggS5WR9oM55ofOiamj5VqSexXHEFDSAdd0+M2Y7ge2nhpBYjf5lnyw6ccLWRZfcB0YtO3sLgZlUXl7Md2f5bM3WQuIrELGH07Pfnvwdxv3iePUEsRx0DjsJT+6jFsFknhl0OKFkO2V3vULUyxmqrlN4L4/XxDOEqQpnUQo1nfArxX3zGjgaw/LX+ACkLO/43CASTv53joUsGbtSPzDMRL3bKK53qhFNSPqG2MPWS7b+trYr3ppSREFJWi3EtPDh61UrMlOZoBl2KFRvPDxsKJ1Udd4n0n0goGnMWwfZdOXnGcITBW6F8KeODHjzKQ60OI5vOxoQUM7y5jldk75fIUoxYATTfBh49mCyR+GvUkqpqesP+Q7ZE9jUyMarhBeZp4UFN09fwnfeVPKss1iaSjUymkiM0Q3aQWmJrqWqYD73kI1PNlbkGNVdisDG9bhRkf7HcVGiJlefA5Ntzl2crjBGcGa8wL/IM85sEXoh0DrFibMFbF+qSfMzpdorSoLZjsrYpplHRMM3ljvswIokn+syAN5OuBaUvlDvik3CiJPV/zYPMYc5N2SiANuF2fISu8aB6/89JYfKQewJm9Rgf8Rm3Md3NfXqE1VYPVuR8aKF6X8Gy/vyg2TCE3Jq/GUNpAeoBCRRu9wYHH3/Si7VUtc0GlT92kakzcYAtFXstnmY0KuwNG1FUKQgmWg7gMkazy1Asi5S8EJet3Qm0La3mxPVbRGSHjU/cWglQup1JNsNZo+Pomo+CFXci8p1oRY49pmri6rZgNvnR2AJJ52CXpezjZKHd7/zUfyCL8mUEYstJj/UqoMvWGA9v0Wh88s1dpueh3Yx7NraD3HTnNJYmxj3Gl8pUDD3zjiuShXPcfBH5SDLI9Fz7ytxRxeZdsYX/ztl8T7YdEeFT635pTuLJm1cNCaGfSHmZJ3RANKWbFemUbTbN0jnUcXqL87nycwpANzKSbD1CuEAB+ELarsObWP7qNJ/pDBziUXSGv92g0U+I8mz7MlLOPPzqprkqIyxyECrup5y03i2IeFNA7UhZ+Ji5YOvo/n7TgCtckFo8/AKRahmDNO/rUKeNuZlW5yD9xPlEGzIQyH+jWlIBNG1jSuXg92a2dMocnYn5+H7OUNSzXP6qYo8B/v3oK+ltuOhmfsG+h+73ziiZLlfJPesrJvwZtoRTuVjtUJgndGYLLtwiQANqIbigHr0fm59Sh8x/8imsXUywOlvk5ERGmw4wCA0ViTGn55BGlda9df1ahZiuyB3YkWQ/qntNZtQK95JK+aMKFGzMAY0vbfoyych1LmAOQl+nK+Igamc5t3JPHtHYxfZkuYD8o2ASL4hdjMtMo3jffmvYVyWlE6LYZzI4GnTOKW10Ok9w2Szr0QqMZHsrTZ6hT4JYPPZORrxL4WFoxbd6k7N5t03RRckzlLVo8QVUZQRCPNk9rWTpNvksxXFWI30m+AQQSpFJSkEoE5kixZAYY/g0R+Y+ozDH+CZ2I5JHDUwqVqSobJsow8551Irbx80dUHcPy5heY7/M3CoNlzQ6bP5SMWek92jM9TPHpN2EGpcKLiJLruPy6mhr80btKNXk/AfDdKug8HSwZWJJdEgh1tVp6wTkvhvhsIb/5fseIzGoOUFQYu2SbGEHbMlj7h8egKOIVfCvH+hQ+VyWG2UDd82ivSpfUqP71Cc4JBlwN5bLgAeN59GYwKcftpsBEKUDNwC+qNDTZkfN0huVSyeahjrJGFgoyqUgrPKdgwzsrvjO+KETuZdxwKSfhS73K3MdaMwDRikCDJJjmwiKTiDDGBOEnL3KQ/1BxcgSMROJSjRLlXg8c6V2fmZa4A1a7EN/0L7+hNVHTGI02GAQaB3JA42Wb8XpGPYAq7qiFgsF3tVnpKQSD3wm6SbXYbA62GUWZ9Fee2Iz/EJo2kz9oUAOlOueEZtWsdOZpYwaScZZkP3EjehEP0p8ktpUerz6gF3GFHs5fWkDDkcfOmOCxQ4u16ISqAoGLpptHi75+nzFXm7H7OKcWC2wNHS4GEUZlnwlktCRPW+DW8E0I+GbrEFUTK3R60z86ZmWmGTxfPSvAzWd6YlqhGe4foGVYRx8dcL9zysm5SHqKgtDYuKUS98YOYmeMiKYFj487dXsLy/qyM3rzZySM/i/Jx4imILpN5znF70s2HC/w4XJ36h/VFa2fS2LwBYQipsJtXbSznRP3YCjZX+aAPwVxZOgIR0uZde+W1ZzBdbx4EEJKuf40C4qQ00GbNlwid7KAuYKjkm55k8DZPfA/ZtBBLlakujGALVYq7VdgzEVwUL8rRLLaOkEvHm2rgcVaxR4JNYgYdVWVJrMcnpdVrqwQfcnxzCUkStI3NVCbSxS5T9TtEtFVt/09/DMG9eIeTl77+nQ5yhtSt5xDx1UF9TCKzEOhn7hL1+6ujjPHpdEHjSsRQV03a3nlvFbyGlQJFcBgQVo3pc+i3BqZxUIq/TdXySKZhrGvqTQSDJ5lLYB8dAPnZvAYa8zFvKi9Ad0CISO7I8Lfb8o1wjXxDNFvESP+iStK38EKUahygGPSUYW1HUa3Um1Bu1YUcU9wMRasq8z1Y5HjQsmsvSF1NyJn6dG3nQO+wSrqx3VYoqtXsQvDi8wF9tBS21cPTcauwUMufrOA6C/V1y1+Mwf+EzdpN9l7u+lGro71x9fYpYZ5Z9dIN7fgbygf71t3cL8JC/n4BEYTijdBeEuvYqTTiL/vN8wk7qlBr04XA3je97VIcnt+gDb6LRULzDRDYzZhWmRSNu2979r95+E9YNd7V488fm7tiX/g+fQQH0tQb3Vemqkdz2wi0rJ57fCDVtDcoixSVqubvZF0PFNA5vPn1mZFFr84f+hJKGijOFx5kMW8/T1nb2tsqO6fyf2EvoI7r3N/vPfWI7TmsxSa2VsczPA9JFjCm07TdfxLTdgnQ3i83R+jzZ8vzLErlJbodFytKexPBnb07O3aHVN80XaHo7tXDFgiXe49fsUTJjuMKDO+A0DDY3gBU1bSwvdmv9tWVQ5AMhvPEUookkTBa6UtpTAF/zJ+Fx5u2NM+dvasDntRmhxUxNsJoZWmHeC20AYJUdCRSMqGzHLbhKkGXUG0qQlTE0QpLCFtr8CdkqizmQ2IUJvxKwZ1FWQ7luK+9nLqUW8VLXFkb9haEYbUsIQFyHjSH7EsQHUas4Su41IkhhDD4fZ7ykXiUGSR2Pw/8rTzq6PTkwQBIBXa9GL84QA6dOCGUIWuopGFGywgQ4Li4OOCDsR/cBZgXcngfnO+DcvKGNnZumcy/6FYygYTSf//hgqLgVVcMneDl80MQ/uQeUvmAekjX3NIMBVhQh3SY6V5dtE47XUN58Xl0LkgBcq3Z4MoOFWkegtmehI30tgT+vsr+ABdgAAqGvHQ9SP9eP/l5utTi0HKBiarD//jiFnE/f9Hl4Nsl/+JxBmagY3zOEi5E8fWqITx9YYAAA=';
@@ -3932,6 +4586,153 @@ drawEccDiag = function () {
 })();
 
 window.__TEACHING = {"frustum":{"line":"فرد مسلوب مركزي من قطرين وارتفاع، عشان تعلّم القوسين على الصاج.","effects":{"fD1":"فتحة القمة؛ بتحدد القوس الصغير وميل الجنب","fD2":"فتحة القاعدة؛ بتحدد القوس الكبير وميل الجنب","fH":"المسافة الرأسية؛ منها طول الجنب وزاوية الفرد","fn":"يقسم القوس لأوتار متساوية للتعليم","fT":"لحساب الوزن وتصحيح القطر حسب نوع القياس","fM":"خارجي أو داخلي أو متوسط؛ يحدد قطر الحساب مع السمك"},"outputs":["زاوية الفرد","طول الخط المائل L","R2 القوس الكبير","R1 القوس الصغير","وتر القسمة (الكبير)","وتر القسمة (الصغير)","طول القوس الكبير","طول القوس الصغير","وتر الفرد كله","سهم القوس","المساحة","الوزن (صاج 3 مم)"],"extras":["رسم الفرد (مقاس حقيقي)","إزاي تفردها على الصاج","جدول التثليث (للمراجعة بإيدك)"]},"cone":{"line":"فرد قمع كامل من قطر القاعدة والارتفاع، على شكل قطاع دايرة.","effects":{"fD2":"فتحة القاعدة؛ بتحدد طول القوس","fH":"المسافة للرأس؛ منها طول الجنب وزاوية القطاع","fn":"يقسم القوس لأوتار التعليم","fT":"لحساب الوزن وتصحيح القطر","fM":"يحدد تحويل القطر للمقاس المتوسط"},"outputs":["زاوية الفرد","طول الخط المائل L","R2 القوس الكبير","R1 القوس الصغير","وتر القسمة (الكبير)","وتر القسمة (الصغير)","طول القوس الكبير","طول القوس الصغير","وتر الفرد كله","سهم القوس","المساحة","الوزن (صاج 3 مم)"],"extras":["رسم الفرد (مقاس حقيقي)","إزاي تفردها على الصاج","جدول التثليث (للمراجعة بإيدك)"]},"elbow":{"line":"تقسيم كوع مدور لقطع صاج، بأطوال الظهر والجوه لكل قطعة.","effects":{"eD":"يحدد محيط الفرد وفرق الظهر والجوه","eA":"مقدار لفة الكوع؛ يحدد زوايا الوصلات","eR":"وسعة الكوع من السنتر؛ تحدد طول المسار والقطع","eN":"يوزع زاوية الكوع على الوصلات","en":"يقسم المحيط لنقط رسم خط القص","eT":"يحدد الوزن والقطر المتوسط","eM":"يحدد تحويل القطر الخارجي أو الداخلي لمتوسط"},"outputs":["زاوية كل وصلة","عدد الوصلات","القطعة الكاملة: الظهر (الأطول)","القطعة الكاملة: الجوه (الأقصر)","نص قطعة (طرف): الظهر","نص قطعة (طرف): الجوه","عرض الفرد (المحيط)","الوزن الكلي","امتداد الكوع بالطول X = R·sin α","امتداد الكوع بالعرض Y = R·(1-cos α)","طول المسار من السنتر"],"extras":["الشكل بعد التركيب","القطعة الكاملة (مقاس حقيقي)","نص القطعة (الطرف)","جدول الارتفاعات"]},"ecc":{"line":"فرد مسلوب سنتر قمته مزاح، بطريقة المثلثات.","effects":{"cD1":"يحدد محيط القمة وأوتارها","cD2":"يحدد محيط القاعدة وأوتارها","cH":"يحدد طول الخطوط المائلة","cX":"تزحزح القمة؛ فتفرق أطوال الجنبين","cn":"يحدد نقط التثليث وأوتار الدايرتين","cT":"يحدد الوزن والقطر المتوسط","cM":"يحدد تحويل القطر لمتوسط الصاج"},"outputs":["أقصر خط مائل","أطول خط مائل","المساحة","الوزن","وتر القاعدة","وتر القمة"],"extras":["رسم الفرد بالتثليث (مقاس حقيقي)","جدول التثليث"]},"s2r":{"line":"فرد وصلة من مربع لدايرة، بمثلثات من أركان المربع.","effects":{"sS":"يحدد طول قاعدة كل وجه","sD":"يحدد محيط الفوهة الدائرية","sH":"يحدد أطوال خطوط التثليث","sn":"يقسم ربع الدايرة لنقط تعليم","sT":"يحدد الوزن وتصحيح مقاس الفوهة","sM":"يحدد المقاس المتوسط المستخدم في الفرد"},"outputs":["خط الركن للقمة","خط منتصف الربع","وتر القمة (قسمة)","المساحة","الوزن"],"extras":["رسم الفرد بالتثليث (مقاس حقيقي)","جدول الأطوال"]},"tee":{"line":"رسم فرد فرع تي قائم وفتحة دخوله في الماسورة الأساسية.","effects":{"tDm":"انحناء الأساسية؛ يحدد عمق السرج وشكل الفتحة","tDb":"يحدد عرض فرد الفرع وشكل تعشيقه","tL":"يحدد أطوال الفرع بعد طرح دخول السرج","tn":"يقسم المحيط لنقط جدول القص","tT":"يحدد وزن الفرع والقطر المتوسط","tM":"يحدد تحويل الأقطار للمقاس المتوسط"},"outputs":["عرض فرد الفرع","أطول ضلع","أقصر ضلع","مساحة الفتحة","وزن الفرع"],"extras":["فرد الفرع (مقاس حقيقي)","جدول الارتفاعات","فتحة الماسورة الأساسية"]},"pyr":{"line":"فرد أوجه هرم كامل أو مقطوع، مع الحرف الحقيقي لكل وجه.","effects":{"pS":"يحدد عرض قاعدة الوجه","pS2":"يحدد عرض قمة الوجه؛ صفر يعني رأس كامل","pH":"يحدد ارتفاع الوجه والحرف المائل","pT":"يحول مساحة الأوجه لوزن الصاج"},"outputs":["ارتفاع الوجه","الحرف (الضلع المائل)","القطر داخل الوجه","عدد الأوجه","المساحة","الوزن"],"extras":["رسم الأوجه الأربعة (مقاس حقيقي)","قياسات للمراجعة"]},"cut":{"line":"رسم خط قص ماسورة مائل على الفرد المستطيل.","effects":{"uD":"يحدد محيط الفرد وفرق الطول عند القص","uA":"ميل القطع؛ يحدد ارتفاع موجة القص","uL":"يثبت طول أقصر جنب؛ والباقي يزيد عليه","un":"يقسم المحيط لنقط القص في الجدول","uT":"يحدد الوزن والقطر المتوسط","uM":"يحدد تحويل القطر لمتوسط الصاج"},"outputs":["عرض الفرد (المحيط)","أطول ضلع","أقصر ضلع","فرق الطول","المساحة","الوزن"],"extras":["رسم الفرد (مقاس حقيقي)","جدول الارتفاعات"]},"off":{"line":"حساب عدلة مدورة بكوعين والمستقيم الواصل بينهم.","effects":{"oD":"يحدد محيط الفرد وأطوال الظهر والجوه","oA":"زاوية كل كوع؛ منها طول المستقيم المطلوب","oR":"وسعة الكوع؛ تؤثر على المسار والمستقيم","oE":"البعد بين المحورين؛ يحدد المستقيم بين الكوعين","oN":"يوزع زاوية الكوع على عدد الوصلات","oT":"يحدد الوزن والقطر المتوسط","oM":"يحدد تحويل القطر لمتوسط الصاج","on":"يقسم محيط القطعة لنقط رسم القص"},"outputs":["الماسورة المستقيمة بين الكوعين","زاوية كل وصلة","طول المسار الكلي (من السنتر)","عدد الوصلات في الكوع","القطعة الكاملة: الظهر","القطعة الكاملة: الجوه","نص قطعة: الظهر","نص قطعة: الجوه","عرض الفرد (المحيط)","الوزن الكلي"],"extras":["الشكل بعد التركيب","القطعة الكاملة (مقاس حقيقي)","نص القطعة (الطرف)","جدول الارتفاعات"]},"cy":{"line":"فرد ماسورة مستقيمة لمستطيل من المحيط والطول.","effects":{"cy_D":"يضبط عرض المستطيل؛ العرض = محيط الماسورة","cy_L":"يضبط طول المستطيل ومساحة الصاج","cy_T":"يحدد الوزن وتصحيح القطر","cy_M":"يحدد القطر المتوسط من نوع القياس"},"outputs":["عرض الفرد (المحيط)","طول الفرد","القُطر للتربيع","المساحة","الوزن"],"extras":["رسم الفرد (مقاس حقيقي)"]},"ta":{"line":"رسم فرع داخل ماسورة بزاوية، مع فرد الفرع وفتحة الأساسية.","effects":{"ta_Dm":"يحدد انحناء السرج وفتحة الأساسية","ta_Db":"يحدد محيط الفرع ومنحنى القص","ta_A":"ميل دخول الفرع؛ يغير التعشيق وأطوال القص","ta_L":"يحدد طول الفرع من نقطة تقاطع المحورين","ta_n":"يقسم المحيط لنقط جدول القص","ta_T":"يحدد الوزن وتصحيح الأقطار","ta_M":"يحدد تحويل الأقطار للمقاس المتوسط","ta_e":"يزحزح الفرع جانبيا؛ فيغير جانبي السرج"},"outputs":["عرض فرد الفرع","أطول ضلع","أقصر ضلع","مساحة الفتحة","وزن الفرع"],"extras":["فرد الفرع (مقاس حقيقي)","جدول الارتفاعات","فتحة الماسورة الأساسية"]},"yy":{"line":"حساب فرعين متماثلين، كبنطلون أو فرعين على ماسورة مكملة.","effects":{"yy_Dm":"يحدد مقاس الأساسية ومدى احتواء الفرعين","yy_Db":"يحدد محيط فرد كل فرع","yy_A":"ميل كل فرع؛ يحدد التعشيق وأطوال القص","yy_L":"يحدد أطوال الفرع من تقاطع المحاور","yy_n":"يقسم المحيط لنقط القص","yy_T":"يحدد وزن الفرع وتصحيح القطر","yy_M":"يحدد المقاس المتوسط للأقطار","yy_K":"اختار نوع الشغل؛ بيتغير معاه معنى المقاسات والناتج"},"modes":{"br":{"outputs":["عرض فرد الفرع","أطول ضلع","أقصر ضلع","بُعد قطع الوصلة عن التقاطع","طول قطع الوصلة (بيضاوي)","وزن فرع واحد"],"extras":["النتيجة (لكل فرع، الفرعين زي بعض)","فرد الفرع (مقاس حقيقي)","جدول الارتفاعات"],"label":"بنطلون: الأساسية بتنتهي والفرعين بيطلعوا"},"tw":{"outputs":["عرض فرد الفرع","أطول ضلع","أقصر ضلع","مساحة الفتحة","وزن الفرع"],"extras":[],"label":"فرعين قدام بعض على ماسورة مكملة (صليب ٤ اتجاهات لو β = ٩٠)"}}},"rt":{"line":"فرد تحويلة مستطيلة بأربع أوجه، مع إزاحة القمة لو مطلوبة.","effects":{"rt_A1":"عرض الفوهة السفلى؛ يحدد قواعد وجهين","rt_B1":"عمق الفوهة السفلى؛ يحدد قواعد الوجهين التانيين","rt_A2":"عرض القمة؛ يحدد أطراف الأوجه فوق","rt_B2":"عمق القمة؛ يحدد أطراف الأوجه فوق","rt_H":"المسافة بين الفوهتين؛ تحدد الأضلاع الحقيقية","rt_X":"تزحزح القمة بالعرض؛ فتختلف أطوال الأوجه","rt_Y":"تزحزح القمة بالعمق؛ فتختلف أطوال الأوجه","rt_T":"يحول مساحة الأوجه لوزن الصاج"},"outputs":["المساحة","الوزن"],"extras":["رسم الفرد (مقاس حقيقي)","أبعاد كل وش"]},"tc":{"line":"فرد وصلة دائرية لفوهة دائرية مائلة أو مزاحة.","effects":{"tc_D2":"يحدد محيط القاعدة وأوتارها","tc_D1":"يحدد محيط القمة وأوتارها","tc_H":"ارتفاع سنتر الفوهة العليا؛ يحدد طول الوصلة","tc_X":"يغير مكان القمة وأطوال الجنبين","tc_G":"يميل الفوهة العليا؛ فتتغير خطوط التثليث","tc_n":"يحدد نقط التثليث على المحيط","tc_T":"يحدد الوزن وتصحيح الأقطار","tc_M":"يحدد تحويل الأقطار للمقاس المتوسط"},"outputs":["أقصر خط مائل","أطول خط مائل","المساحة","الوزن","وتر القاعدة","وتر القمة"],"extras":["رسم الفرد بالتثليث (مقاس حقيقي)","جدول التثليث"]},"dh":{"line":"تقدير قرص الصاج لقاع مقعر من مساحة السطح، من غير سماح ترقيق الكبس.","effects":{"dh_D":"يحدد فتحة القاع ومساحته","dh_h":"عمق القاع الكروي؛ يحدد تقوسه وقرصه","dh_Rc":"يحدد تقوس وسط الطبق في وضع الطبق","dh_rk":"يحدد تقوس الركبة عند حافة الطبق","dh_F":"يزود الجزء الأسطواني ومساحة القرص","dh_T":"يحول مساحة القرص لوزنه","dh_K":"اختار نوع الشغل؛ بيتغير معاه معنى المقاسات والناتج"},"modes":{"sp":{"outputs":["قطر القرص","نصف قطر الكورة","طول القوس","المساحة","وزن القرص"],"extras":["القطاع (مقاس حقيقي)","القرص (مقاس حقيقي)"],"label":"كروي (قطر وعمق)","effects":{"dh_Rc":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","dh_rk":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة"}},"to":{"outputs":["قطر القرص","عمق الطبق h","العمق مع الفلانشة","مساحة الكورة","مساحة الركبة","المساحة الكلية","وزن القرص"],"extras":["القطاع (مقاس حقيقي)","القرص (مقاس حقيقي)"],"label":"طبق (نصف قطر الكورة ونصف قطر الركبة)","effects":{"dh_h":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة"}}}},"dm":{"line":"تقسيم كورة أو قبة لشرائح، مع جدول عرض الشريحة على طولها.","effects":{"dm_D":"يحدد حجم الكورة وطول الشريحة","dm_G":"يوزع المحيط؛ زيادته تقلل عرض كل شريحة","dm_C":"زاوية التغطية من الرأس؛ تحدد طول الجزء المطلوب","dm_m":"يحدد عدد صفوف جدول رسم الشريحة","dm_T":"يحول المساحة الكلية لوزن الصاج"},"outputs":["طول الشريحة","أعرض نقطة","عدد الشرائح","المساحة الكلية","الوزن كله"],"extras":["النتيجة (شريحة واحدة)","الشريحة (مقاس حقيقي)","جدول العرض"]},"fl":{"line":"رسم فلانشة بثقب وسطي وخرزق موزع على دايرة.","effects":{"fl_OD":"يحدد الحد الخارجي ومساحة الحلقة","fl_ID":"يحدد الفتحة الوسطية والمساحة المخصومة","fl_P":"يحدد مكان مراكز الخرزق","fl_N":"يوزع الخرزق بالتساوي ويحدد الوتر بينهم","fl_d":"يحدد حجم كل خرم والمساحة المخصومة","fl_T":"يحول صافي المساحة للوزن"},"outputs":["المساحة","الوزن","الزاوية بين الخرزق","المسافة بين خرمين (وتر)"],"extras":["الرسم (مقاس حقيقي)","مكان الخرزق"]},"au":{"line":"تقدير قطاع حلقي لفراشة أوجير لكل لفة، بفرد تقريبي.","effects":{"au_Do":"يحدد مسار الحافة الخارجية","au_Di":"يحدد الفتحة حول العمود","au_P":"ارتفاع اللفة؛ يغير أطوال الحواف وزاوية القطاع","au_N":"يضرب وزن اللفة في عدد اللفات","au_T":"يحول مساحة الفرد لوزن"},"outputs":["نصف قطر الحلقة الكبير","نصف قطر الحلقة الصغير","زاوية القطاع","الفتحة اللي هتتقص","طول الحافة الخارجية","طول الحافة الداخلية","وزن اللفة","وزن 5 لفة"],"extras":["النتيجة (لفة واحدة)","رسم اللفة (مقاس حقيقي)"]},"bx":{"line":"حساب صاج علبة مثنية مع طرح خصم الثني وقطع الأركان.","effects":{"bx_L":"يحدد طول العلبة الخارجي","bx_W":"يحدد عرض العلبة الخارجي","bx_H":"يحدد ارتفاع الجوانب وطول الفرد","bx_F":"يزود شفة راجعة وثنية إضافية لو أكبر من صفر","bx_R":"يحدد طول قوس الثني وخصمه","bx_T":"يدخل في بدل الثني ووزن الصاج","bx_K":"يحدد موضع خط التعادل، وبالتالي طول الفرد"},"outputs":["طول الصاج","عرض الصاج","قطع الركن (مربع)","قاعدة العلبة (مسطح)","بدل الثني","الوزن"],"extras":["رسم الصاج (مقاس حقيقي)"]},"ar":{"line":"حساب قوس من الوتر والسهم، أو قطاع، أو تقسيم دايرة.","effects":{"ar_a":"مقاس أساس القوس؛ معناه بيتغير حسب النوع","ar_b":"السهم أو زاوية القطاع؛ يحدد انحناء القوس","ar_N":"يوزع الدايرة لأجزاء ويحدد وتر كل جزء","ar_K":"اختار نوع الشغل؛ بيتغير معاه معنى المقاسات والناتج"},"modes":{"cs":{"effects":{"ar_a":"الوتر بين طرفي القوس؛ مع السهم يحدد نصف القطر","ar_b":"ارتفاع القوس عن الوتر؛ يحدد تقوسه وطوله","ar_N":"يستخدم في وضع تقسيم الدايرة فقط"},"outputs":["نصف القطر R","الزاوية","طول القوس","مساحة القطعة"],"extras":["القطعة (مقاس حقيقي)"],"label":"قوس من الوتر والسهم"},"ra":{"effects":{"ar_a":"يحدد حجم القطاع وأطوال القوس والوتر","ar_b":"زاوية القطاع بالدرجة؛ تحدد القوس ومساحته","ar_N":"يستخدم في وضع تقسيم الدايرة فقط"},"outputs":["طول القوس","الوتر","السهم","مساحة القطاع","مساحة القطعة"],"extras":["القطاع (مقاس حقيقي)"],"label":"قطاع من نصف القطر والزاوية"},"dv":{"effects":{"ar_a":"قطر الدايرة المطلوب تقسيمها","ar_b":"السهم لا يستخدم في وضع تقسيم الدايرة","ar_N":"يوزع المحيط ويحدد الزاوية والوتر لكل جزء"},"outputs":["ضلع المضلع (الوتر)","طول القوس","الزاوية"],"extras":["الرسم (مقاس حقيقي)","النقط من السنتر"],"label":"تقسيم دايرة لأجزاء"}}},"ep":{"line":"فرد ماسورة بيضاوية حقيقية أو أوفال بجانبين مستقيمين.","effects":{"ep_a":"يحدد أكبر عرض للمقطع ومحيطه","ep_b":"يحدد أصغر عرض للمقطع ومحيطه","ep_L":"يحدد طول الفرد ومساحة الصاج","ep_n":"يحدد نقط جدول رسم البيضاوي","ep_T":"يحول مساحة الجنب لوزن الصاج","ep_K":"اختار نوع الشغل؛ بيتغير معاه معنى المقاسات والناتج"},"modes":{"el":{"outputs":["عرض الفرد (المحيط)","طول الفرد","مساحة المقطع","الوزن"],"extras":["رسم الفرد (مقاس حقيقي)","نقط القطع الناقص (من السنتر)"],"label":"ماسورة قطع ناقص (بيضاوي حقيقي)"},"ov":{"outputs":["عرض الفرد (المحيط)","طول الفرد","الجزء المستقيم","الوزن"],"extras":["رسم الفرد (مقاس حقيقي)"],"label":"ماسورة أوفال (نصفين دايرة وجانبين مستقيمين)"}}},"pg":{"line":"فرد ماسورة مضلعة أو تحويلة بين مضلعين منتظمين.","effects":{"pg_N":"يحدد عرض كل وجه وزوايا المضلع","pg_a1":"المقاس بين الأوجه تحت؛ يحدد عرض الألواح","pg_a2":"المقاس فوق في التحويلة؛ صفر يعني هرم","pg_H":"يحدد طول الماسورة أو ارتفاع التحويلة","pg_T":"يحول مساحة الأوجه لوزن الصاج","pg_K":"اختار نوع الشغل؛ بيتغير معاه معنى المقاسات والناتج"},"modes":{"pp":{"outputs":["عرض الفرد","ضلع الوجه","العرض عند الأركان","الوزن"],"extras":["رسم الفرد (مقاس حقيقي)"],"label":"ماسورة مضلعة مستقيمة","effects":{"pg_a2":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة"}},"fr":{"outputs":["ارتفاع الوجه (الحقيقي)","ضلع تحت","ضلع فوق","الحرف (الضلع المائل)","المساحة","الوزن"],"extras":["رسم الفرد (مقاس حقيقي)"],"label":"تحويلة (مخفض مضلع) / هرم مقطوع"}}},"ro":{"line":"فرد تحويلة مستطيل لدايرة، أو دايرة لبيضاوي، بالتثليث.","effects":{"ro_a":"مقاس الفوهة السفلى؛ يحدد حدود القاعدة","ro_b":"عمق القاعدة في وضع مستطيل لدايرة فقط","ro_c":"يحدد مقاس الفوهة العليا أو محورها الكبير","ro_d":"المحور الصغير في وضع دايرة لبيضاوي","ro_H":"يحدد المسافة بين الفوهتين والخطوط المائلة","ro_X":"يزحزح القمة بالعرض","ro_Y":"يزحزح القمة بالعمق","ro_G":"يميل الفوهة العليا في وضع مستطيل لدايرة","ro_n":"يحدد دقة شبكة التثليث","ro_T":"يحول مساحة الوصلة لوزن الصاج","ro_K":"اختار نوع الشغل؛ بيتغير معاه معنى المقاسات والناتج"},"modes":{"rr":{"outputs":["المساحة","الوزن","عدد المثلثات"],"extras":["رسم الفرد (مقاس حقيقي)","أضلاع كل مثلث"],"label":"مستطيل (تحت) لدايرة (فوق)","effects":{"ro_d":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة"}},"ro":{"outputs":["أقصر خط مائل","أطول خط مائل","المساحة","الوزن"],"extras":["رسم الفرد بالتثليث (مقاس حقيقي)","جدول التثليث"],"label":"دايرة (تحت) لبيضاوي (فوق)","effects":{"ro_b":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","ro_G":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة"}}}},"re":{"line":"حساب ألواح كوع دكت مستطيل والخدين على الجنبين.","effects":{"re_W":"يحدد فرق مسار الداخل والخارج","re_Hd":"يحدد عرض ألواح الحلق والكعب","re_A":"يحدد مقدار اللفة وأطوال الأقواس","re_Ri":"يحدد وسعة الحلق؛ صفر يعطي ركن مربع","re_N":"يقسم الكوع لقطع مستقيمة","re_L1":"يزود المستقيم قبل الكوع","re_L2":"يزود المستقيم بعد الكوع"},"outputs":["طول الداخل (الحلق) كله","طول الخارج (الكعب) كله","عرض اللوحين (العمق)","مساحة الخد الواحد","المساحة الكلية"],"extras":["الخد (اعمل اتنين) بمقاس حقيقي","أطوال لوح الداخل والخارج"]},"rf":{"line":"حساب عدلة دكت مستطيلة بكوعين والمستقيم اللي بينهم.","effects":{"rf_W":"يحدد فرق مساري الداخل والخارج","rf_Hd":"يحدد عرض ألواح الدكت","rf_A":"زاوية الكوعين؛ منها طول المستقيم","rf_Ri":"وسعة الحلق؛ تؤثر على طول الكوعين","rf_N":"يقسم كل كوع لقطع مستقيمة","rf_E":"البعد بين المحورين؛ يحدد الوصلة المستقيمة","rf_L1":"يزود المستقيم عند البداية","rf_L2":"يزود المستقيم عند النهاية"},"outputs":["المستقيم بين الكوعين S","طول الداخل (كله)","طول الخارج (كله)","عرض الألواح (العمق)"],"extras":["أطوال الأجزاء"]},"rb":{"line":"فرد فرع دكت مستطيل داخل وش دكت بزاوية.","effects":{"rb_Wb":"يحدد عرض لوحين ومساحة الفرع","rb_Hb":"يحدد فرق طول الجانبين وامتداد الفتحة","rb_A":"ميل دخول الفرع؛ يحدد القص الطويل والقصير","rb_L":"يثبت متوسط طول الفرع"},"outputs":["الجنب الطويل","الجنب القصير","فتحة الوش","مساحة اللوحات"],"extras":["الأوجه الأربعة (مقاس حقيقي)"]},"cs":{"line":"فرد قطاع مخروط كامل أو مقطوع أو قمع برقبة.","effects":{"cs_D2":"يحدد محيط القاعدة والقوس الخارجي","cs_D1":"يحدد الفتحة العليا؛ لا يستخدم للمخروط الكامل","cs_H":"يحدد الخط المائل وزاوية القطاع","cs_S":"طول الجزء الأسطواني في وضع القمع فقط","cs_T":"يحول مساحة المخروط والرقبة لوزن","cs_K":"اختار نوع الشغل؛ بيتغير معاه معنى المقاسات والناتج"},"modes":{"cn":{"outputs":["نصف قطر الفرد الكبير","نصف قطر الفرد الصغير","زاوية القطاع","الوتر الخارجي","السهم","الخط المائل","الوزن"],"extras":["فرد المخروط (مقاس حقيقي)"],"label":"مخروط كامل","effects":{"cs_D1":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","cs_S":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة"}},"fr":{"outputs":["نصف قطر الفرد الكبير","نصف قطر الفرد الصغير","زاوية القطاع","الوتر الخارجي","السهم","الخط المائل","الوزن"],"extras":["فرد المخروط (مقاس حقيقي)"],"label":"مخروط مقطوع","effects":{"cs_S":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة"}},"fn":{"outputs":["نصف قطر الفرد الكبير","نصف قطر الفرد الصغير","زاوية القطاع","الوتر الخارجي","السهم","الخط المائل","الوزن"],"extras":["فرد المخروط (مقاس حقيقي)","رقبة القمع"],"label":"قمع (مخروط + رقبة)"}}},"ov":{"line":"فرد مسلوب بقاعدتين بيضاويتين وإزاحة بين سنتراتهم.","effects":{"ov_a1":"نصف عرض القاعدة؛ يحدد منحناها","ov_b1":"نصف عمق القاعدة؛ مساويه للعرض يعني دايرة","ov_a2":"نصف عرض القمة؛ صفر يسمح برأس مخروط","ov_b2":"نصف عمق القمة؛ يحدد منحناها","ov_H":"يحدد المسافة الرأسية وأطوال الخطوط","ov_X":"يزحزح القمة أفقيا في اتجاه س","ov_Y":"يزحزح القمة في اتجاه ص","ov_n":"يحدد دقة التثليث وأوتار المنحنيات","ov_T":"يحول مساحة الفرد لوزن الصاج"},"outputs":["أقصر خط مائل","أطول خط مائل","المساحة","الوزن"],"extras":["رسم الفرد (مقاس حقيقي)","أطوال الخطوط المائلة"]},"cc":{"line":"فرد مخروط أو هرم مقطوع بمستوى مائل، حتى لو الرأس مزاح.","effects":{"cc_A":"قطر القاعدة أو عرضها؛ يحدد حجم الأوجه","cc_B":"عمق القاعدة المستطيلة في وضع الهرم","cc_H":"ارتفاع الرأس الأصلي؛ يحدد ميل الأوجه","cc_X":"يزحزح الرأس في اتجاه س","cc_Y":"يزحزح الرأس في اتجاه ص","cc_Z":"ارتفاع مستوى القطع عند السنتر","cc_G":"يميل مستوى القطع؛ فتختلف أطوال الخطوط","cc_n":"يقسم المحيط لنقط رسم القطع","cc_T":"يحول مساحة الأوجه الباقية لوزن","cc_K":"اختار نوع الشغل؛ بيتغير معاه معنى المقاسات والناتج"},"modes":{"co":{"outputs":["أقصر خط مائل","أطول خط مائل","المساحة","الوزن"],"extras":["رسم الفرد بالتثليث (مقاس حقيقي)","جدول التثليث"],"label":"مخروط (قاعدة دايرة)","effects":{"cc_B":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة"}},"py":{"outputs":["المساحة","الوزن"],"extras":["رسم الفرد (مقاس حقيقي)","أبعاد الأوجه"],"label":"هرم (قاعدة مستطيل)"}}},"ap":{"line":"فرد هرم رأسه مزاح عن سنتر القاعدة، بأطوال أوجه حقيقية.","effects":{"ap_A":"يحدد عرض القاعدة","ap_B":"يحدد عمق القاعدة","ap_H":"يحدد البعد الرأسي للرأس","ap_X":"يزحزح الرأس بالعرض ويغير أطوال الأوجه","ap_Y":"يزحزح الرأس بالعمق ويغير أطوال الأوجه","ap_T":"يحول مساحة الأوجه لوزن الصاج"},"outputs":["المساحة","الوزن"],"extras":["رسم الفرد (مقاس حقيقي)","أطوال الحروف (من الرأس للركن)"]},"pc":{"line":"رسم خط تعشيق ماسورة أفقية داخلة في مخروط.","effects":{"pc_D":"يحدد اتساع قاعدة المخروط","pc_H":"يحدد ميل سطح المخروط","pc_d":"يحدد عرض فرد الماسورة وشكل القص","pc_hc":"موضع الماسورة رأسيا؛ يحدد قطر المخروط عندها","pc_e":"يزحزح المحور جانبيا ويغير شكل التعشيق","pc_L":"يثبت طول الماسورة من محور المخروط","pc_n":"يقسم محيط الماسورة لنقط القص","pc_T":"يحول مساحة الماسورة لوزن"},"outputs":["عرض فرد الماسورة","أطول ضلع","أقصر ضلع","وزن الماسورة"],"extras":["فرد الماسورة (مقاس حقيقي)","جدول الارتفاعات","الفتحة على فرد المخروط"]},"fm":{"line":"حساب أطوال قطع إطار وزوايا الميتر قبل القص.","effects":{"fm_A":"يحدد طول الإطار أو ضلع المضلع","fm_B":"يحدد عرض الإطار المستطيل فقط","fm_w":"يحدد فرق المقاس الخارجي والداخلي","fm_N":"يحدد زوايا إطار المضلع وعدد قطعه","fm_G":"زاوية الوصلة في وضع الوصلة الحرة","fm_K":"اختار نوع الشغل؛ بيتغير معاه معنى المقاسات والناتج"},"modes":{"rc":{"outputs":["ضلعين طويلين: خارجي","الطويل: داخلي","ضلعين قصيرين: خارجي","القصير: داخلي","زاوية القطع"],"extras":["قطع كل طرف"],"label":"إطار مستطيل (٩٠°)","effects":{"fm_N":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","fm_G":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة"}},"pg":{"outputs":["الضلع: خارجي","الضلع: داخلي","زاوية القطع","زاوية الإطار","عدد القطع"],"extras":[],"label":"إطار مضلع منتظم","effects":{"fm_B":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","fm_G":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة"}},"ca":{"outputs":["زاوية القطع (عن العمودي)","فرق الطول بين الوش الطويل والقصير"],"extras":["الشرح"],"label":"وصلة بزاوية أي","effects":{"fm_A":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","fm_B":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","fm_N":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة"}}}},"st":{"line":"حساب سلم مستقيم أو لولبي أو رمبة حسب النوع المختار.","effects":{"st_Ht":"الفرق بين الدورين؛ يحدد الصعاد أو ميل الرمبة","st_ri":"الصعاد المستهدف؛ منه عدد الدرجات المستقيمة","st_go":"عمق النائمة؛ يحدد الامتداد والميل","st_rn":"امتداد الرمبة الأفقي؛ يحدد الميل والوتر","st_Ro":"يحدد مسار الحافة الخارجية للسلم اللولبي","st_Ri":"يحدد فتحة العمود وعرض الدرجة اللولبية","st_pt":"يوزع الدرج على اللفة ويحدد زاوية الدرجة","st_ns":"يوزع الارتفاع على عدد الدرجات اللولبية","st_K":"اختار نوع الشغل؛ بيتغير معاه معنى المقاسات والناتج"},"modes":{"sr":{"outputs":["عدد الدرجات","الصعاد الفعلي","العمق","الميل","طول الوتر (الجانب)","الامتداد الأفقي","٢×صعاد+عمق"],"extras":[],"label":"سلم مستقيم","effects":{"st_rn":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","st_Ro":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","st_Ri":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","st_pt":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","st_ns":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة"}},"sp":{"outputs":["الصعاد","زاوية الدرجة","عدد اللفات","طول الحلزون الخارجي","طول الحلزون الداخلي","وتر الدرجة الخارجي","وتر الدرجة الداخلي","عرض الدرجة"],"extras":["شكل الدرجة (مقاس حقيقي)"],"label":"سلم لولبي","effects":{"st_ri":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","st_go":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","st_rn":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة"}},"ra":{"outputs":["ميل الرمبة","النسبة (١ : س)","طول المنحدر (الوتر)","الارتفاع","الامتداد الأفقي"],"extras":[],"label":"رمبة / منحدر","effects":{"st_ri":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","st_go":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","st_Ro":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","st_Ri":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","st_pt":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","st_ns":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة"}}}},"bn":{"line":"حساب الطول المفرود للصاج أو السيخ بعد خصم الثنيات.","effects":{"bn_legs":"أطوال الأضلاع الخارجية؛ منها إجمالي الطول قبل الخصم","bn_angs":"زاوية كل ثنية؛ تحدد بدلها وخصمها","bn_R":"يحدد قوس الثني الداخلي","bn_T":"يحدد موضع خط التعادل وخصم الثني","bn_K":"نسبة خط التعادل في السمك؛ تغير طول الفرد"},"outputs":["الطول المفرود","مجموع بدل الثني"],"extras":["التفاصيل","حلقة من سيخ"]},"wt":{"line":"حساب وزن متر ووزن طول محدد لقطاع حديد من أبعاده.","effects":{"wt_a":"مقاس القطاع الأساسي؛ يحدد مساحة المقطع","wt_b":"المقاس التاني للزاوية أو الجناح أو الشريط حسب القطاع","wt_tw":"سمك الزاوية أو جسم المجرى والعارضة","wt_tf":"سمك الجناح للمجرى والعارضة فقط","wt_L":"يضرب وزن المتر عشان يطلع وزن القطعة","wt_K":"اختار نوع الشغل؛ بيتغير معاه معنى المقاسات والناتج"},"modes":{"angle":{"outputs":["المساحة","الوزن / متر","الوزن الكلي"],"extras":[],"label":"زاوية","effects":{"wt_tf":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة"}},"channel":{"outputs":["المساحة","الوزن / متر","الوزن الكلي"],"extras":[],"label":"مجرى (U)"},"ibeam":{"outputs":["المساحة","الوزن / متر","الوزن الكلي"],"extras":[],"label":"عارضة (I / H)"},"flat":{"outputs":["المساحة","الوزن / متر","الوزن الكلي"],"extras":[],"label":"حديد شريط","effects":{"wt_tw":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","wt_tf":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة"}},"square":{"outputs":["المساحة","الوزن / متر","الوزن الكلي"],"extras":[],"label":"سيخ مربع","effects":{"wt_b":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","wt_tw":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","wt_tf":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة"}},"hex":{"outputs":["المساحة","الوزن / متر","الوزن الكلي"],"extras":[],"label":"سيخ سداسي","effects":{"wt_b":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","wt_tw":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","wt_tf":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة"}}}},"hp":{"line":"فرد قادوس مستطيل من الفتحة الكبيرة للمخرج الصغير.","effects":{"hp_A1":"يحدد عرض الفتحة الكبيرة","hp_B1":"يحدد عمق الفتحة الكبيرة","hp_A2":"يحدد عرض المخرج الصغير","hp_B2":"يحدد عمق المخرج الصغير","hp_H":"يحدد طول الخطوط المائلة وأبعاد الأوجه","hp_X":"يزحزح المخرج جانبيا ويغير ميول الأوجه","hp_Y":"يزحزح المخرج بالعمق ويغير ميول الأوجه","hp_T":"يحول مساحة الأوجه لوزن الصاج"},"outputs":["المساحة","الوزن"],"extras":["رسم الفرد (مقاس حقيقي)","أبعاد كل وش"]},"gm":{"line":"حل مقاسات هندسية مسطحة حسب النوع: مثلث أو مضلع أو حلقة أو لولب.","effects":{"gm_a":"أول معلوم هندسي؛ معناه حسب النوع المختار","gm_b":"تاني معلوم هندسي؛ معناه حسب النوع المختار","gm_c":"تالت معلوم هندسي؛ معناه حسب النوع المختار","gm_K":"اختار نوع الشغل؛ بيتغير معاه معنى المقاسات والناتج"},"modes":{"sss":{"effects":{"gm_a":"طول ضلع a؛ مع الضلعين يحدد شكل المثلث","gm_b":"طول ضلع b؛ يحدد الزوايا والمساحة","gm_c":"طول ضلع c؛ قاعدة حساب الارتفاع"},"outputs":["ضلع a","ضلع b","ضلع c","زاوية A","زاوية B","زاوية C","المساحة","الارتفاع على c"],"extras":["الشكل (مقاس حقيقي)"],"label":"مثلث: ٣ أضلاع"},"sas":{"effects":{"gm_a":"طول أول ضلع معلوم","gm_b":"طول تاني ضلع معلوم","gm_c":"الزاوية المحصورة بالدرجة؛ منها الضلع التالت"},"outputs":["ضلع a","ضلع b","ضلع c","زاوية A","زاوية B","زاوية C","المساحة","الارتفاع على c"],"extras":["الشكل (مقاس حقيقي)"],"label":"مثلث: ضلعين والزاوية بينهم"},"asa":{"effects":{"gm_a":"أول زاوية معلومة بالدرجة","gm_b":"تاني زاوية معلومة؛ منها الزاوية الباقية","gm_c":"طول الضلع بين الزاويتين؛ يحدد حجم المثلث"},"outputs":["ضلع a","ضلع b","ضلع c","زاوية A","زاوية B","زاوية C","المساحة","الارتفاع على c"],"extras":["الشكل (مقاس حقيقي)"],"label":"مثلث: زاويتين والضلع بينهم"},"rt":{"effects":{"gm_a":"طول أول ضلع قائم","gm_b":"طول تاني ضلع قائم؛ منهما الوتر والميل","gm_c":"لا يستخدم في وضع ضلعي القائمة"},"outputs":["ضلع a","ضلع b","ضلع c","زاوية A","زاوية B","زاوية C","المساحة","الارتفاع على c"],"extras":["الشكل (مقاس حقيقي)"],"label":"مثلث قائم: ضلعي القائمة"},"rh":{"effects":{"gm_a":"طول الضلع القائم المعلوم","gm_b":"طول الوتر؛ منه الضلع القائم الباقي","gm_c":"لا يستخدم في وضع ضلع ووتر"},"outputs":["ضلع a","ضلع b","ضلع c","زاوية A","زاوية B","زاوية C","المساحة","الارتفاع على c"],"extras":["الشكل (مقاس حقيقي)"],"label":"مثلث قائم: ضلع ووتر"},"pg":{"effects":{"gm_a":"عدد أضلاع المضلع؛ يحدد الزوايا","gm_b":"طول الضلع؛ منه المحيط والعرض والمساحة","gm_c":"لا يستخدم في وضع المضلع المنتظم"},"outputs":["العرض بين الأوجه","العرض بين الأركان","نصف القطر المحيط","الزاوية الداخلية","المحيط","المساحة"],"extras":[],"label":"مضلع منتظم (من الضلع)"},"rs":{"effects":{"gm_a":"نصف القطر الخارجي؛ يحدد القوس الكبير","gm_b":"نصف القطر الداخلي؛ يحدد القوس الصغير","gm_c":"زاوية القطاع بالدرجة؛ تحدد طول الأقواس والمساحة"},"outputs":["المساحة","قوس خارجي","قوس داخلي","وتر خارجي","وتر داخلي","العرض"],"extras":[],"label":"قطاع حلقة / وردة"},"tz":{"effects":{"gm_a":"طول القاعدة الكبرى","gm_b":"طول القاعدة الصغرى","gm_c":"الارتفاع العمودي؛ منه المساحة وطول الجنب"},"outputs":["المساحة","الضلع المائل (متساوي الساقين)","الخط الأوسط","القُطر"],"extras":[],"label":"شبه منحرف"},"cl":{"effects":{"gm_a":"قطر محور السلك؛ يحدد محيط اللفة","gm_b":"ارتفاع كل لفة؛ يحدد طولها وميلها","gm_c":"عدد اللفات؛ يحدد الطول والارتفاع الكليين"},"outputs":["طول اللفة","الطول الكلي للسلك","الارتفاع الكلي","ميل اللولب"],"extras":[],"label":"لولب / سلك ملفوف"}}},"ps":{"line":"رسم قص ماسورة داخلة في كورة أو قبة، حتى مع إزاحة محورها.","effects":{"ps_R":"يحدد انحناء سطح الكورة","ps_d":"يحدد محيط فرد الماسورة وشكل السرج","ps_y":"يزحزح المحور أفقيا داخل الكورة","ps_z":"يزحزح المحور رأسيا داخل الكورة","ps_L":"يثبت طول الفرع من سنتر الكورة","ps_n":"يقسم المحيط لنقط جدول القص","ps_T":"يحول مساحة الجنب لوزن"},"outputs":["عرض فرد الماسورة","أطول ضلع","أقصر ضلع","مساحة الصاج","الوزن"],"extras":["فرد الماسورة (مقاس حقيقي)","جدول الارتفاعات","علامة الفتحة على الكورة"]},"ge":{"line":"فرد قطع كوع يتغير قطره من البداية للنهاية.","effects":{"ge_D1":"يحدد محيط أول فتحة","ge_D2":"يحدد محيط آخر فتحة ومقدار التخفيض","ge_A":"يحدد إجمالي لفة الكوع","ge_R":"يحدد وسعة الكوع وطول خط المنتصف","ge_N":"يقسم الانحناء لقطع منفصلة","ge_s1":"يزود مستقيم عند البداية","ge_s2":"يزود مستقيم عند النهاية","ge_m":"يحدد دقة التثليث ورسم حدود القطع","ge_T":"يحول المساحة الكلية لوزن الصاج"},"outputs":["عدد القطع","المساحة الكلية","الوزن","طول خط المنتصف"],"extras":["الفرد بالتثليث (مقاس حقيقي)","أطوال القطع"]},"cb":{"line":"فرد فرع مخروطي داخل ماسورة أو مخروط بزاوية.","effects":{"cb_R0":"يحدد مقاس الأساسية عند مرجع المحور","cb_g":"يحدد تغير قطر الأساسية بطول محورها","cb_px":"يحدد مكان تقاطع محور الفرع مع الأساسية","cb_e":"يزحزح الفرع جانبيا ويغير التعشيق","cb_A":"يحدد زاوية دخول الفرع","cb_Db":"يحدد قطر الفرع ناحية الأساسية","cb_Dt":"يحدد قطر نهاية الفرع وميل المخروط","cb_L":"يثبت طول الفرع من نقطة المحور","cb_n":"يقسم السطح لنقط رسم التعشيق","cb_T":"يحول مساحة الفرع لوزن تقريبي"},"outputs":["نصف قطر الفرد (حرف الطرف)","زاوية القطاع الكلية","أطول ضلع","أقصر ضلع","الوزن التقريبي"],"extras":["الفرد (مقاس حقيقي)","جدول القسمات"]},"tk":{"line":"حساب سعة خزان أو مقاسات قاع بيضاوي حسب النوع المختار.","effects":{"tk_D":"يحدد مقطع الخزان أو قطر القاع","tk_Lh":"يحدد طول الجسم أو ارتفاع المخروط حسب النوع","tk_h":"ارتفاع السائل للأفقي، أو عمق القاع للبيضاوي","tk_f":"يزود الجزء الأسطواني عند حافة القاع","tk_D2":"يحدد الفوهة التانية في وضع المخروط","tk_N":"يقسم القاع البيضاوي لعدد الفصوص المطلوب","tk_T":"يحول مساحة الصاج لوزن في أوضاع القاع والخزان","tk_K":"اختار نوع الشغل؛ بيتغير معاه معنى المقاسات والناتج"},"modes":{"hz":{"outputs":["حجم السائل","الحجم الكلي","نسبة الامتلاء"],"extras":[],"label":"خزان أفقي (حجم السائل بالارتفاع)","effects":{"tk_f":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","tk_D2":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","tk_N":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","tk_T":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة"}},"tk":{"outputs":["حجم الخزان","مساحة الصاج الكلية","فرد القرص لكل قاع","الجسم: فرد","الوزن"],"extras":[],"label":"خزان اسطواني بقاعين بيضاويين","effects":{"tk_D2":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","tk_N":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة"}},"hd":{"outputs":["قطر القرص (فرد)","مساحة القاع","حجم القاع","الوزن"],"extras":[],"label":"قاع بيضاوي حقيقي (فرد القرص)","effects":{"tk_Lh":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","tk_D2":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","tk_N":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة"}},"eg":{"outputs":["عدد الفصوص","طول الفص","أقصى عرض","مساحة الكل","الوزن"],"extras":["فص واحد (مقاس حقيقي)","جدول الفص"],"label":"جوري قاع بيضاوي (فصوص)","effects":{"tk_Lh":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","tk_D2":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","tk_f":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة"}},"sp":{"outputs":["الحجم","المساحة"],"extras":[],"label":"كورة","effects":{"tk_Lh":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","tk_h":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","tk_f":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","tk_D2":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","tk_N":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","tk_T":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة"}},"cn":{"outputs":["حجم المخروط المقطوع","الارتفاع"],"extras":[],"label":"مخروط مقطوع","effects":{"tk_h":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","tk_f":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","tk_N":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","tk_T":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة"}}}},"rm":{"line":"حساب سقف مائل أو فرد ميزاب أو طول صاج مموج.","effects":{"rm_a":"المقاس الأساسي؛ معناه بيتغير حسب نوع الشغل","rm_b":"المقاس التاني؛ معناه بيتغير حسب نوع الشغل","rm_c":"المقاس التالت؛ معناه بيتغير حسب نوع الشغل","rm_pt":"لو أكبر من صفر يحل محل الارتفاع في حساب السقف","rm_K":"اختار نوع الشغل؛ بيتغير معاه معنى المقاسات والناتج"},"modes":{"rf":{"effects":{"rm_a":"البحر الكامل؛ نصفه يدخل في طول الجمالون","rm_b":"ارتفاع الرأس؛ يحدد الميل إلا لو كتبت زاوية","rm_c":"يزود امتداد الجمالون خارج الحائط"},"outputs":["الميل","الارتفاع","طول الجمالون (بدون بروز)","الطول مع البروز","طول الحرف (هيب)","معامل الميل"],"extras":[],"label":"سقف: ميل وطول الجمالون"},"gt":{"effects":{"rm_a":"يحدد نص الدايرة وعرض الصاج المنحني","rm_b":"عرض الشفة على كل جنب؛ يزود الفرد","rm_c":"يحدد طول شريط الميزاب ومساحة الصاج","rm_pt":"زاوية السقف لا تستخدم في وضع الميزاب"},"outputs":["عرض الصاج المفرود","الطول","مساحة الصاج","سعة المقطع"],"extras":[],"label":"ميزاب نصف دايرة"},"cr":{"effects":{"rm_a":"سعة الموجة من خط المنتصف؛ تحدد زيادة الفرد","rm_b":"المسافة بين قمتين؛ تحدد عدد الموجات","rm_c":"العرض النهائي بعد التمويج؛ منه طول الفرد","rm_pt":"زاوية السقف لا تستخدم في وضع المموج"},"outputs":["طول الفرد لكل عرض مغطى","معامل الزيادة","عدد الموجات"],"extras":[],"label":"صاج مموج (طول الفرد)"}}},"bd":{"line":"حساب ثني على قوس أو شق زاوية أو حلقة قطع أو جوسيت أو مقطع D.","effects":{"bd_a":"يحدد نصف قطر قوس الثني","bd_b":"يحدد زاوية الثني وطول القوس","bd_c":"يزود مستقيم عند بداية القوس","bd_d":"يزود مستقيم عند نهاية القوس","bd_K":"اختار نوع الشغل؛ بيتغير معاه معنى المقاسات والناتج"},"modes":{"an":{"effects":{"bd_a":"عرض الجناح؛ يحدد عمق وعرض الشق","bd_b":"زاوية الثني؛ تحدد فتحة شق V"},"outputs":["عرض الشق (V) على الجناح","زاوية الشق","عمق الشق"],"extras":[],"label":"ثني زاوية حديد (قطع الجناح)"},"ts":{"effects":{"bd_a":"نصف قطر خط منتصف الحلقة","bd_b":"نصف قطر الماسورة؛ يحدد محيط فرد كل قطعة","bd_c":"يقسم الحلقة؛ زيادته تقلل زاوية وطول كل قطعة"},"outputs":["عدد القطع","طول القطعة (خارج)","طول القطعة (داخل)","عرض الفرد","زاوية القطعة","المساحة"],"extras":["فرد القطعة (مقاس حقيقي)"],"label":"تورس / حلقة بالقطع (دونات)"},"gs":{"effects":{"bd_a":"يحدد أول ضلع قائم للمثلث","bd_b":"يحدد الضلع القائم التاني والوتر","bd_c":"يخصم مثلث صغير من الركن ويقلل المساحة"},"outputs":["الوتر","المساحة","الزاوية عند ضلع a"],"extras":[],"label":"جوسيت (مثلث تقوية)"},"dp":{"effects":{"bd_a":"يحدد قطر نص الدايرة العلوي وعرض المقطع","bd_b":"يحدد طول الجنبين المستقيمين ومساحة المقطع"},"outputs":["عرض الفرد (المحيط)","القوس","الجنب المستقيم","مساحة المقطع"],"extras":[],"label":"ماسورة شكل D"},"br":{"outputs":["طول القوس (خط المنتصف)","الطول الكلي للقطعة","طول المماس","الوتر","السهم"],"extras":[],"label":"ثني ماسورة / عارضة على نصف قطر"}}},"ch":{"line":"تحديد فتحة ماسورة رأسية على فرد مخروط قبل القص.","effects":{"ch_R":"يحدد حجم قاعدة المخروط وزاوية فرده","ch_H":"يحدد طول جنب المخروط ونصف قطر الفرد","ch_r":"يحدد حجم فتحة الماسورة","ch_e":"يحدد مكان الفتحة وبعدها عن رأس المخروط","ch_n":"يقسم محيط الفتحة لنقط تعليم على الفرد"},"outputs":["نصف قطر فرد المخروط","زاوية القطاع"],"extras":["الفرد وعلامة الفتحة (مقاس حقيقي)","نقط الفتحة"]},"xr":{"line":"فرد تحويلة بيضاوية أو مستطيلة ملفوفة أو كوع مستطيل مخفض.","effects":{"xr_A1":"يحدد عرض الفوهة المستطيلة تحت","xr_B1":"يحدد عمق الفوهة المستطيلة تحت","xr_A2":"يحدد عرض الفوهة فوق للملفوف والكوع","xr_B2":"يحدد عمق الفوهة فوق للملفوف والكوع","xr_Da":"المحور الكبير للفوهة البيضاوية فقط","xr_Db":"المحور الصغير للفوهة البيضاوية فقط","xr_H":"المسافة الرأسية؛ منها أطوال المثلثات","xr_X":"يزحزح الفوهة العليا جانبيا","xr_W":"يلف الفوهة العليا في وضع الملفوف","xr_G":"يميل الفوهة العليا في وضع الكوع","xr_n":"يحدد دقة تقسيم البيضاوي والملفوف","xr_T":"يحول مساحة الأوجه لوزن الصاج","xr_K":"اختار نوع الشغل؛ بيتغير معاه معنى المقاسات والناتج"},"modes":{"or":{"outputs":["أقصر خط مائل","أطول خط مائل","المساحة","الوزن","التواء الأوجه"],"extras":["رسم الفرد بالتثليث (مقاس حقيقي): مستطيل لبيضاوي","جدول التثليث"],"label":"مستطيل تحت وبيضاوي فوق","effects":{"xr_A2":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","xr_B2":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","xr_W":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","xr_G":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة"}},"tw":{"outputs":["أقصر خط مائل","أطول خط مائل","المساحة","الوزن","التواء الأوجه"],"extras":["رسم الفرد بالتثليث (مقاس حقيقي): مستطيل لمستطيل ملفوف","جدول التثليث"],"label":"مربع/مستطيل لمربع/مستطيل ملفوف","effects":{"xr_Da":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","xr_Db":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","xr_G":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة"}},"te":{"outputs":["أقصر خط مائل","أطول خط مائل","المساحة","الوزن","التواء الأوجه"],"extras":["رسم الفرد بالتثليث (مقاس حقيقي): كوع مستطيل مخفض","جدول التثليث"],"label":"كوع مستطيل مخفض (الفوهة العليا مايلة)","effects":{"xr_Da":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","xr_Db":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة","xr_W":"مش مطلوب في النوع ده؛ يستخدم في نوع تاني من نفس الشاشة"}}}},"sd":{"line":"فرد فرع مستطيل راكب على ماسورة مدورة، بخط سرج.","effects":{"sd_R":"يحدد انحناء السرج وارتفاع الجوانب","sd_a":"يحدد طول الفرع على محور الماسورة","sd_b":"يحدد امتداد الفرع حول المحيط وعمق السرج","sd_L":"يثبت ارتفاع وش الفرع من سنتر الماسورة","sd_T":"يحول مساحة الفرع لوزن الصاج"},"outputs":["ارتفاع الجنب","ارتفاع عند نص الوش","محيط الفرع","فتحة الماسورة","مساحة الفرع","الوزن"],"extras":["فرد الفرع (مقاس حقيقي)","فتحة الماسورة الرئيسية (مفرودة)","ارتفاع الوش (من البداية)"]},"ve":{"line":"حساب خدود كوع دكت وشفرات توجيه الهواء اللي جواه.","effects":{"ve_W":"يحدد فرق نصف قطر الداخل والخارج","ve_D":"يحدد عرض كل شفرة","ve_Ri":"يحدد نصف قطر الحلق وأقواس الشفرات","ve_N":"يوزع الشفرات ويحدد المسافة بينها","ve_tl":"يزود مستقيم في طرفي كل شفرة","ve_A":"يحدد زاوية الخد وأطوال الأقواس","ve_T":"يحول مساحة الشفرات لوزن"},"outputs":["الخد (مسطح): نصف القطر الداخل","الخد: نصف القطر الخارج","زاوية الخد","قوس الداخل (الحلق)","قوس الخارج (الكعب)","المسافة بين الشفرات","وزن الشفرات"],"extras":["الخد والشفرات (مقاس حقيقي)","الشفرات"]},"hc":{"line":"تقدير فرد أرضية وجدار مزلقة لولبية لكل لفة.","effects":{"hc_Do":"يحدد مسار الحافة الخارجية للأرضية","hc_Di":"يحدد فتحة العمود وعرض المجرى","hc_p":"يحدد ارتفاع اللفة وزاوية الميل","hc_n":"يحدد إجمالي الارتفاع وكمية الصاج","hc_hw":"يحدد عرض شريط الجدار ومساحته","hc_T":"يحول مساحتي الأرضية والجدار لوزن"},"outputs":["قطر قطاع الأرضية الخارج","قطر القطاع الداخل","زاوية القطاع (للفة)","طول خط الجدار (للفة)","زاوية الميل عند الجدار","ميل متوسط","الارتفاع الكلي","وزن الأرضية","وزن الجدار"],"extras":["أرضية لفة واحدة (مقاس حقيقي)","الجدار الخارجي للفة (مقاس حقيقي)"]},"wn":{"line":"تقسيم مربع دوران السلم لدرجات مروحية بخط مشي محدد.","effects":{"wn_W":"يحدد مربع الدوران ومساحة الصاج","wn_N":"يوزع زاوية الدوران على الدرجات","wn_r":"يحدد إجمالي ارتفاع مجموعة الدرجات","wn_wl":"يحدد مكان قياس عرض النائمة على خط المشي","wn_T":"يحول مساحة الدرجات لوزن الصاج"},"outputs":["زاوية كل درجة","مساحة المربع (مجموع الدرجات)","وزن الصاج","الارتفاع الكلي للدرجات"],"extras":["الدرجات من فوق (مقاس حقيقي)","جدول الدرجات"]},"er":{"line":"فرد مسلوب لا مركزي بجنب مستقيم، وحساب الإزاحة المطلوبة.","effects":{"er_D2":"يحدد محيط القاعدة وأوتارها","er_D1":"يحدد محيط القمة وأوتارها","er_H":"يحدد الارتفاع بين الفوهتين","er_S":"يختار جنب رأسي مستقيم بإزاحة نص فرق القطرين، أو مسلوب مركزي بلا إزاحة","er_n":"يحدد نقط التثليث وأوتار الفوهتين","er_T":"يحول مساحة الفرد لوزن الصاج"},"outputs":["الجنب المستقيم","أطول خط مائل","الإزاحة X","المساحة","الوزن","وتر القاعدة","وتر القمة"],"extras":["رسم الفرد بالتثليث (مقاس حقيقي)","جدول التثليث"]},"sl":{"line":"فرد جنب سطل مخروطي مع قرص القاع والسعة.","effects":{"sl_D":"يحدد فتحة السطل وقوس الفرد الخارجي","sl_d":"يحدد قاعدة السطل وقرص القاع","sl_H":"يحدد طول الجنب وزاوية الفرد والسعة","sl_a":"يزود قطر قرص القاع بمقدار الإضافة من كل ناحية للكبس","sl_T":"يحول مساحة الجنب والقاع لوزن"},"outputs":["نصف قطر الفرد الخارج","نصف قطر الفرد الداخل","زاوية القطاع","قرص القاع","السعة","وزن الصاج"],"extras":["جسم السطل (مقاس حقيقي)","قرص القاع (مقاس حقيقي)"]}};
+// ===== v1.1: كروت تعريف لمكتبة كريتال + السلم =====
+(function () {
+  var T = window.__TEACHING = window.__TEACHING || {};
+  var VW = window.__CRIT_VIEWS || [];
+  var TXT = {
+    W: 'عرض الباب اللي بتقيسه؛ منه بيطلع عرض الدرفة',
+    H: 'ارتفاع الباب؛ منه بيطلع ارتفاع الدرفة',
+    wg: 'الفرق بين فتحة الحيطة والحلق من كل جنب؛ بيتخصم لو اخترت فتحة الحيطة',
+    fp: 'مقاس قطاع الحلق؛ بيتخصم من المقاس الكلي عشان تطلع الفتحة الصافية',
+    lp: 'مقاس إطار الدرفة؛ بيتخصم من الدرفة عشان يطلع الصاج اللي جوه',
+    bp: 'مقاس القضيب؛ بيحدد عدد القضبان والمسافة بينهم',
+    gs: 'خلوص بين الدرفة والحلق من الجناب',
+    gc: 'خلوص بين الدرفتين في الباب الدرفتين',
+    gt: 'خلوص فوق الدرفة',
+    gb: 'خلوص تحت الدرفة من الأرض',
+    hn: 'عدد المفصلات في الدرفة',
+    he: 'بُعد أول وآخر مفصلة من طرف الدرفة',
+    lk: 'ارتفاع القفل من الأرض',
+    bgap: 'المسافة المطلوبة بين القضبان؛ البرنامج بيظبطها بالتساوي',
+    bcnt: 'عدد القضبان في الدرفة؛ البرنامج بيقسم المسافة بالتساوي',
+    midH: 'ارتفاع الوسّاطة من أسفل الدرفة',
+    bandH: 'ارتفاع شريط السكرول من أعلى الدرفة',
+    sd: 'قطر السكرول؛ منه بيتحسب عدد السكرول وطول الحديد التقريبي',
+    panW: 'عرض لوحة النص',
+    panH: 'ارتفاع لوحة النص',
+    latW: 'عرض المعين في الشبكة',
+    latH: 'ارتفاع المعين في الشبكة',
+    basis: 'تختار المقاس اللي بتدخله: مقاس الباب الكلي ولا فتحة الحيطة',
+    join: 'طريقة وصل الحلق: عمود كامل والعارضة بينهم، ولا زوايا ٤٥°',
+    sill: 'عتبة سفلية تحت الباب ولا لأ؛ بتغير ارتفاع الدرفة وقائمة القص',
+    bm: 'تحدد القضبان بالمسافة بينهم ولا بعددهم',
+    K: 'طريقة الحساب: بعمق الدرجة، ولا بالطول المتاح، ولا بصعاد ثابت',
+    R: 'الارتفاع من أرضية الدور لأرضية الدور اللي فوق',
+    g: 'عمق الدرجة (النشن) اللي انت عايزه',
+    runAvail: 'الطول الأفقي المتاح للسلم؛ البرنامج بيختار عدد الدرجات اللي يرتاح فيه',
+    rWant: 'الصعاد اللي انت عايز تثبته؛ البرنامج بيقسم عليه الارتفاع',
+    landing: 'هل آخر درجة هي أرضية الدور، ولا محتاج درجة زيادة فوق',
+    C: 'رقم الراحة ٢ص+ع؛ الافتراضي ٦٣٠ مم',
+    rmin: 'أقل صعاد مقبول؛ تحته بيطلع تحذير',
+    rmax: 'أكبر صعاد مقبول؛ فوقه بيطلع تحذير',
+    B: 'عرض السلم',
+    nos: 'زيادة النشن على عمق الدرجة',
+    SP: 'نوع قطاع الجنب؛ بيتكتب في قائمة القص',
+    TR: 'نوع الدرجة؛ بيتكتب في قائمة القص',
+    tthk: 'سمك صاج الدرجة؛ لو صفر مفيش وزن',
+    kgm: 'وزن متر الجنب بالكيلو؛ لو صفر مفيش وزن'
+  };
+  var DOUT = ['مقاس الدرفة', 'الفتحة الصافية', 'عدد القضبان والمسافة', 'المفصلات والقفل'];
+  var DEXT = ['رسم الباب', 'قائمة القص', 'خطوات الشغل'];
+  VW.forEach(function (v) {
+    if (v.kind === 'lib') {
+      T[v.id] = { line: 'مكتبة تصاميم الكريتال: تختار التصميم، وتدخل المقاسات، وتطلع قائمة القص والرسمة.', effects: {}, outputs: ['١٢ تصميم باب', 'درفة أو درفتين', 'قضبان وسكرول ومعينات'], extras: ['شبابيك وسور في إصدار جاي'] };
+      return;
+    }
+    var eff = {};
+    v.fields.forEach(function (f) { eff[v.id + '_' + f] = TXT[f] || 'بيتحسب مع باقي الخانات.'; });
+    if (v.kind === 'door') {
+      T[v.id] = { line: v.title + ': مقاس الدرفة والقضبان والمفصلات والقفل، ورسمة وقائمة قص.', effects: eff, outputs: DOUT, extras: DEXT };
+    } else {
+      T[v.id] = {
+        line: 'سلم حديد مستقيم: من الارتفاع والعمق بيطلع عدد الدرجات والصعاد والزاوية وطول الجنب المائل وقائمة القص.',
+        effects: eff,
+        outputs: ['عدد الدرجات', 'الصعاد', 'الزاوية', 'الطول الأفقي', 'طول الجنب المائل'],
+        extras: ['قائمة القص', 'جدول تعليم الجناب', 'خطوات الشغل'],
+        modes: {
+          tread: { label: 'أحدد عمق الدرجة', outputs: ['عدد الدرجات', 'الصعاد', 'الزاوية', 'الطول الأفقي', 'طول الجنب المائل'] },
+          run: { label: 'أحدد الطول المتاح', outputs: ['عدد الدرجات', 'الصعاد', 'العمق المحسوب', 'الزاوية', 'طول الجنب المائل'], effects: { sts_g: 'مش مستخدم في الطريقة دي؛ العمق بيتحسب من الطول المتاح' } },
+          riser: { label: 'أثبّت الصعاد', outputs: ['عدد الدرجات', 'الصعاد الفعلي', 'الزاوية', 'الطول الأفقي', 'طول الجنب المائل'], effects: { sts_R: 'الارتفاع الكلي اللي بيتقسم على الصعاد المطلوب' } }
+        }
+      };
+    }
+  });
+  window.__TEACHING = T;
+})();
+
+// ===== v1.1: فحص داخلي (بيشتغل بس مع ?test=1) =====
+(function () {
+  if (location.search.indexOf('test=1') < 0) return;
+  function run() {
+    var R = { ok: true, checks: 0, errs: [] };
+    function chk(c, m) { R.checks++; if (!c) { R.ok = false; R.errs.push(m); } }
+    var VW = window.__CRIT_VIEWS || [], VIEWS = window.views || [];
+    VW.forEach(function (v) {
+      chk(VIEWS.indexOf(v.id) >= 0, 'view not in views: ' + v.id);
+      try { var a = window.__INTRO.analyse(v.id); chk(!!a.line, 'no intro line ' + v.id); } catch (e) { chk(false, v.id + ' intro: ' + e.message); }
+    });
+    (window.CATALOG || []).forEach(function (r) {
+      if (r[2] === 'b') { var ok = VIEWS.indexOf(r[3]) >= 0 || r[3] === 'cone'; chk(ok, 'catalog route missing: ' + r[3] + ' / ' + r[1]); }
+    });
+    function calcOne(id) {
+      window.show(id);
+      var b = document.getElementById(id + 'Go');
+      if (!b) return 'no calc button';
+      b.click();
+      var out = document.getElementById(id + 'Out');
+      if (!out) return 'no out box';
+      if (out.innerHTML.indexOf('class="err"') >= 0) return 'error box: ' + out.textContent.slice(0, 90);
+      if (out.innerHTML.length < 800) return 'output too short';
+      if (out.innerHTML.indexOf('قائمة القص') < 0) return 'no cut list';
+      return '';
+    }
+    (window.__CRIT.designs || []).forEach(function (d) { var e = calcOne(d.id); chk(!e, d.id + ': ' + e); });
+    var se = calcOne('sts'); chk(!se, 'sts: ' + se);
+    // the two agreed examples
+    window.show('dr1'); document.getElementById('dr1Go').click();
+    var h1 = document.getElementById('dr1Out').innerHTML;
+    chk(h1.indexOf('912×2041') >= 0, 'dr1 leaf size wrong');
+    chk(h1.indexOf('93.5') >= 0, 'dr1 bar gap wrong');
+    chk(h1.indexOf('1020.5') >= 0, 'dr1 hinge wrong');
+    window.show('dr7'); document.getElementById('dr7Go').click();
+    var h7 = document.getElementById('dr7Out').innerHTML;
+    chk(h7.indexOf('754×2141') >= 0, 'dr7 leaf size wrong');
+    chk(h7.indexOf('102.3') >= 0, 'dr7 bar gap wrong');
+    window.show('sts'); document.getElementById('stsGo').click();
+    var hs = document.getElementById('stsOut').innerHTML;
+    chk(hs.indexOf('186.67') >= 0, 'sts riser wrong');
+    chk(hs.indexOf('4482.2') >= 0, 'sts stringer wrong');
+    chk(hs.indexOf('38.7') >= 0, 'sts angle wrong');
+    // library grid
+    var tiles = document.querySelectorAll('#v-drlib .drgrid .tile');
+    chk(tiles.length === 12, 'library tiles: ' + tiles.length);
+    chk(document.querySelectorAll('#v-home .tile[data-go="drlib"]').length === 1, 'library home tile missing');
+    chk(document.querySelectorAll('#v-home .tile[data-go="sts"]').length === 1, 'stair home tile missing');
+    // version
+    chk(document.getElementById('verChip') && document.getElementById('verChip').textContent.indexOf('١٫١') >= 0, 'version chip not 1.1');
+    var d = document.createElement('div'); d.id = 'selftest'; d.style.display = 'none';
+    d.textContent = 'SELFTEST ' + JSON.stringify(R);
+    document.body.appendChild(d);
+    document.title = 'selftest ' + (R.ok ? 'PASS' : 'FAIL') + ' ' + R.checks;
+  }
+  function nav() {
+    var q = new URLSearchParams(location.search), id = q.get('go'), b = document.getElementById(id + 'Go');
+    try { if (window.__MORPH && window.__MORPH.close) window.__MORPH.close(); } catch (e) {}
+    var sp = document.getElementById('splash'); if (sp && sp.parentNode) sp.parentNode.removeChild(sp);
+    window.show(id);
+    if (b) b.click();
+    setTimeout(function () {
+      var sp2 = document.getElementById('splash'); if (sp2 && sp2.parentNode) sp2.parentNode.removeChild(sp2);
+      if (q.get('hide') === 'form') { var fc0 = document.querySelector('#v-' + id + ' .card'); if (fc0) fc0.style.display = 'none'; }
+      var pos = q.get('pos');
+      if (pos === 'out') { var o = document.getElementById(id + 'Out'); window.scrollTo(0, Math.max(0, o.offsetTop - 30)); }
+      else if (pos && pos !== 'top') window.scrollTo(0, parseInt(pos, 10) || 0);
+      else window.scrollTo(0, 0);
+    }, 150);
+  }
+  if (new URLSearchParams(location.search).get('go')) setTimeout(nav, 450); else setTimeout(run, 500);
+})();
 
 // ===== v1.0: per-shape intro card — what the job is, what each field drives, what comes out =====
 (function () {
@@ -4169,7 +4970,7 @@ window.__TEACHING = {"frustum":{"line":"فرد مسلوب مركزي من قطر
 
   var ver = document.getElementById('stVer');
   if (window.__MORPH && window.__MORPH.versionLabel) ver.textContent = window.__MORPH.versionLabel;
-  else ver.textContent = '١٫٠';
+  else ver.textContent = '١٫١';
 
   document.getElementById('stLook').onclick = function () {
     if (window.show) window.show('look');
