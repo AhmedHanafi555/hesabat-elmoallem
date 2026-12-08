@@ -98,7 +98,7 @@ ol{padding-inline-start:22px;margin:6px 0}
     <button class="tile" data-go="pyr"><svg viewBox="0 0 80 80"><path d="M40 8 L8 62 L40 70 Z" fill="url(#gT)" stroke="var(--o)" stroke-width="1.6" stroke-linejoin="round"/><path d="M40 8 L72 62 L40 70 Z" fill="url(#gD)" stroke="var(--o)" stroke-width="1.6" stroke-linejoin="round"/></svg><b>هرم / هرم مقطوع</b><small>مربع القاعدة</small></button>
     <button class="tile" data-go="cut"><svg viewBox="0 0 80 80"><path d="M16 66 A22 6 0 0 0 60 66 L60 30 L16 20 Z" fill="url(#gH)" stroke="var(--o)" stroke-width="1.6" stroke-linejoin="round"/><ellipse cx="38" cy="25" rx="22" ry="6.5" transform="rotate(10 38 25)" fill="url(#gT)" stroke="var(--o)" stroke-width="1.6" stroke-linejoin="round"/></svg><b>قطع مائل لماسورة</b><small>زاوية واحدة</small></button>
     <button class="tile" data-go="off"><svg viewBox="0 0 80 80"><path d="M6 24 L26 24 L40 38 L40 58 L74 58 L74 40 L58 40 L58 22 L46 22 L46 8 L30 8 L30 12 L6 12 Z" fill="none"/><path d="M4 18 L30 18 L44 32 L44 50 L76 50 L76 64 L36 64 L36 40 L24 30 L4 30 Z" fill="url(#gH)" stroke="var(--o)" stroke-width="1.6" stroke-linejoin="round"/><ellipse cx="76" cy="57" rx="3" ry="7" fill="url(#gT)" stroke="var(--o)" stroke-width="1.6" stroke-linejoin="round"/></svg><b>عدلة بكوعين (أوفست)</b><small>ماسورة مزاحة بكوعين وقطعة بينهم</small></button>
-    <button class="tile" data-go="tools"><svg viewBox="0 0 80 80"><path d="M12 28 L28 16 L68 16 L52 28 Z" fill="url(#gT)" stroke="var(--o)" stroke-width="1.6" stroke-linejoin="round"/><rect x="12" y="28" width="40" height="34" fill="url(#gH)" stroke="var(--o)" stroke-width="1.6" stroke-linejoin="round"/><path d="M52 28 L68 16 L68 50 L52 62 Z" fill="url(#gD)" stroke="var(--o)" stroke-width="1.6" stroke-linejoin="round"/><text x="32" y="52" text-anchor="middle" font-size="16" font-weight="700" fill="var(--o)" stroke="none">kg</text></svg><b>أدوات المعلم</b><small>وزن الحديد والصاج</small></button>
+    <button class="tile" data-go="tools"><svg viewBox="0 0 80 80"><path d="M12 28 L28 16 L68 16 L52 28 Z" fill="#ffd98a" stroke="#5a3a02" stroke-width="1.6" stroke-linejoin="round"/><rect x="12" y="28" width="40" height="34" fill="#e8a52a" stroke="#5a3a02" stroke-width="1.6" stroke-linejoin="round"/><path d="M52 28 L68 16 L68 50 L52 62 Z" fill="#a86a06" stroke="#5a3a02" stroke-width="1.6" stroke-linejoin="round"/><text x="32" y="52" text-anchor="middle" font-size="16" font-weight="700" fill="#3a2400" stroke="none">kg</text></svg><b>أدوات المعلم</b><small>وزن الحديد والصاج</small></button>
     <div class="tile soon"><svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="22" fill="url(#gH)" stroke="var(--o)" stroke-width="1.6" stroke-linejoin="round"/><circle cx="40" cy="40" r="8" fill="url(#gT)" stroke="var(--o)" stroke-width="1.6" stroke-linejoin="round"/></svg><b>بنطلون (بريتشز)</b></div>
     <div class="tile soon"><svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="22" fill="url(#gH)" stroke="var(--o)" stroke-width="1.6" stroke-linejoin="round"/><circle cx="40" cy="40" r="8" fill="url(#gT)" stroke="var(--o)" stroke-width="1.6" stroke-linejoin="round"/></svg><b>تي بزاوية</b></div>
     <div class="tile soon"><svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="22" fill="url(#gH)" stroke="var(--o)" stroke-width="1.6" stroke-linejoin="round"/><circle cx="40" cy="40" r="8" fill="url(#gT)" stroke="var(--o)" stroke-width="1.6" stroke-linejoin="round"/></svg><b>كورة / سقف</b></div>
@@ -2142,7 +2142,7 @@ if (typeof module !== 'undefined') module.exports = S6;
 
   // ===== 9. auger flight =====
   defView({
-    id: 'au', title: 'فراشة أوجير', icon: '<path d="M14 62 Q28 52 40 56 Q54 60 66 48 M14 44 Q28 34 40 38 Q54 42 66 30 M14 26 Q28 16 40 20 Q54 24 66 12" fill="none" stroke="var(--o)" stroke-width="3" stroke-linecap="round"/>',
+    id: 'au', title: 'فراشة أوجير', icon: '<path d="M14 62 Q28 52 40 56 Q54 60 66 48 M14 44 Q28 34 40 38 Q54 42 66 30 M14 26 Q28 16 40 20 Q54 24 66 12" fill="none" stroke="#b8780a" stroke-width="3" stroke-linecap="round"/>',
     fields: [{ id: 'Do', label: 'Do القطر الخارجي للفراشة', val: 300 }, { id: 'Di', label: 'Di قطر العمود (الداخلي)', val: 80 }, { id: 'P', label: 'P الخطوة (مسافة اللفة)', val: 200 }, { id: 'N', label: 'عدد اللفات', val: 5 }, THK],
     hint: 'الفراشة الحلزونية بتتفرد على شكل حلقة مفتوحة (قطاع). كل لفة قطعة. طريقة الحلقة التقريبية المعتادة في الورش.',
     diag: '<path d="M60 160 Q150 120 240 140 M60 120 Q150 80 240 100 M60 80 Q150 40 240 60" fill="none" stroke="#263238" stroke-width="5" stroke-linecap="round"/><rect x="140" y="20" width="20" height="150" fill="#cfd8dc" stroke="#263238" stroke-width="2.5"/><text x="260" y="104" font-size="15" font-weight="700" fill="#e8590c">P</text>',
@@ -2506,7 +2506,7 @@ if (typeof module !== 'undefined') module.exports = S6;
 
   // 13 bends
   function nums(s) { return s.replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }).split(/[,،\s]+/).filter(Boolean).map(parseFloat); }
-  simple({ id: 'bn', title: 'ثني الصاج والسيخ', icon: '<path d="M10 20 L10 56 Q10 66 20 66 L70 66" fill="none" stroke="var(--o)" stroke-width="7" stroke-linecap="round"/>',
+  simple({ id: 'bn', title: 'ثني الصاج والسيخ', icon: '<path d="M10 20 L10 56 Q10 66 20 66 L70 66" fill="none" stroke="#b8780a" stroke-width="7" stroke-linecap="round"/>',
     fields: [{ id: 'legs', label: 'الأضلاع الخارجية (مم) بينهم فاصلة', val: '50, 100, 50', full: true }, { id: 'angs', label: 'زوايا الثني (درجة) بينهم فاصلة', val: '90, 90', full: true }, { id: 'R', label: 'نصف قطر الثني الداخلي', val: 3 }, { id: 'T', label: 'السمك / قطر السيخ', val: 2 }, { id: 'K', label: 'معامل K (٠.٣٣ / ٠.٤ / ٠.٥)', val: 0.4 }],
     hint: 'الأضلاع تتقاس لحد الركن الوهمي (الخارجي). عدد الأضلاع = عدد الثنيات + ١. للسيخ استعمل K=٠.٥.',
     calc: function (p, out) {
@@ -2521,7 +2521,7 @@ if (typeof module !== 'undefined') module.exports = S6;
     } });
 
   // 14 weights
-  simple({ id: 'wt', title: 'وزن الزاوية والمجرى والعارضة', icon: '<path d="M14 14 L14 62 L66 62 L66 50 L26 50 L26 14 Z" fill="url(#gH)"' + ST + '/>',
+  simple({ id: 'wt', title: 'وزن الزاوية والمجرى والعارضة', icon: '<path d="M14 14 L14 62 L66 62 L66 50 L26 50 L26 14 Z" fill="#e8a52a" stroke="#5a3a02" stroke-width="1.6" stroke-linejoin="round"/>',
     fields: [{ id: 'K', label: 'القطاع', opts: [['angle', 'زاوية'], ['channel', 'مجرى (U)'], ['ibeam', 'عارضة (I / H)'], ['flat', 'حديد شريط'], ['square', 'سيخ مربع'], ['hex', 'سيخ سداسي']], val: 'angle', full: true }, { id: 'a', label: 'a: ضلع / الارتفاع / العرض', val: 50 }, { id: 'b', label: 'b: ضلع تاني / عرض الجناح', val: 50 }, { id: 'tw', label: 'سمك الوش / الجسم', val: 5 }, { id: 'tf', label: 'سمك الجناح (للمجرى والعارضة)', val: 8 }, { id: 'L', label: 'الطول (متر)', val: 6 }],
     hint: 'زاوية: a و b والسمك. مجرى وعارضة: a=الارتفاع، b=عرض الجناح. شريط: a=العرض. مربع: a=الضلع. سداسي: a=بين الأوجه. بدون أنصاف أقطار الأركان، فالرقم أقل بنسبة صغيرة من جدول المصنع.',
     calc: function (p, out) {
@@ -2896,7 +2896,7 @@ var CATALOG = [
       else { var w = S5.corrugated(a, b, c); if (!w.ok) { bad(out, 'راجع الأرقام.'); return; } show(out, res([['طول الفرد لكل عرض مغطى', f1(w.dev), 'مم', true], ['معامل الزيادة', f2(w.factor), ''], ['عدد الموجات', f1(w.waves), '']])); }
     } });
 
-  simple({ id: 'bd', title: 'ثني على قوس / تورس / جوسيت / D', icon: '<path d="M10 66 A40 40 0 0 1 50 26 L70 26" fill="none" stroke="var(--o)" stroke-width="7" stroke-linecap="round"/>',
+  simple({ id: 'bd', title: 'ثني على قوس / تورس / جوسيت / D', icon: '<path d="M10 66 A40 40 0 0 1 50 26 L70 26" fill="none" stroke="#b8780a" stroke-width="7" stroke-linecap="round"/>',
     fields: [{ id: 'K', label: 'النوع', opts: [['br', 'ثني ماسورة / عارضة على نصف قطر'], ['an', 'ثني زاوية حديد (قطع الجناح)'], ['ts', 'تورس / حلقة بالقطع (دونات)'], ['gs', 'جوسيت (مثلث تقوية)'], ['dp', 'ماسورة شكل D']], val: 'br', full: true }, { id: 'a', label: 'R نصف قطر / الجناح / R حلقة / ضلع a / عرض D', val: 300 }, { id: 'b', label: 'الزاوية / الزاوية / r الماسورة / ضلع b / ارتفاع D', val: 90 }, { id: 'c', label: 'مستقيم أول / - / عدد القطع / قطع الركن / -', val: 100 }, { id: 'd', label: 'مستقيم تاني', val: 100 }],
     hint: 'ثني على قوس: أ=R خط المنتصف، ب=الزاوية، ج د المستقيمين. زاوية حديد: أ=طول الجناح، ب=الزاوية. تورس: أ=R، ب=نصف قطر الماسورة، ج=عدد القطع. جوسيت: أ ب ضلعين، ج=قطع الركن. D: أ=العرض، ب=الارتفاع.',
     diag: '<path d="M30 160 A110 110 0 0 1 140 50 L270 50" fill="none" stroke="#263238" stroke-width="12" stroke-linecap="round"/><path d="M30 160 A110 110 0 0 1 140 50 L270 50" fill="none" stroke="#cfd8dc" stroke-width="7" stroke-linecap="round"/>' + T(80, 100, 'R') + T(200, 38, 'θ'),
@@ -3013,7 +3013,7 @@ var CATALOG = [
     } });
 
   // ---------- hc ----------
-  simple({ id: 'hc', title: 'مزلقة / مجرى لولبي (شوت)', icon: '<path d="M20 60 Q40 70 60 60 Q40 48 20 40 Q40 50 60 40 Q40 30 20 20" fill="none" stroke="var(--o)" stroke-width="5"/>',
+  simple({ id: 'hc', title: 'مزلقة / مجرى لولبي (شوت)', icon: '<path d="M20 60 Q40 70 60 60 Q40 48 20 40 Q40 50 60 40 Q40 30 20 20" fill="none" stroke="#b8780a" stroke-width="5"/>',
     fields: [{ id: 'Do', label: 'القطر الخارج', val: 800 }, { id: 'Di', label: 'قطر العمود الداخلي', val: 200 }, { id: 'p', label: 'الخطوة (الارتفاع في لفة)', val: 400 }, { id: 'n', label: 'عدد اللفات', val: 3 }, { id: 'hw', label: 'ارتفاع الجدار الخارجي', val: 100 }, THK],
     hint: 'الأرضية لولب (زي الأوجر) بتتفرد قطاع حلقة. الجدار الخارجي شريط بيتفرد متوازي أضلاع. لو اللفات كتير اعمل القطع لفة لفة.',
     diag: '<rect x="140" y="20" width="20" height="150" fill="#b0bec5" stroke="#263238" stroke-width="2"/>' + [0, 1, 2].map(function (k) { var y = 150 - k * 45; return '<path d="M50 ' + y + ' Q150 ' + (y + 28) + ' 250 ' + (y - 22) + '" fill="none" stroke="#263238" stroke-width="12" stroke-linecap="round"/><path d="M50 ' + y + ' Q150 ' + (y + 28) + ' 250 ' + (y - 22) + '" fill="none" stroke="#cfd8dc" stroke-width="7" stroke-linecap="round"/>'; }).join('') + T(266, 74, 'الخطوة') + '<line x1="266" y1="128" x2="266" y2="83" stroke="#e8590c" stroke-width="2"/>',
@@ -3619,7 +3619,7 @@ if (typeof module !== 'undefined') module.exports = CRIT;
       + '<button type="button" data-t="لوحة">لوحة</button><button type="button" data-t="معينات">معينات</button></div>'
       + '<div class="drgrid">' + DESIGNS.map(function (d) {
         return '<button class="tile" type="button" data-go="' + d.id + '" data-n="' + (d.n === 1 ? 'درفة' : 'درفتين') + '" data-t="' + d.tag + '">'
-          + '<svg viewBox="0 0 100 130">' + art(d.n, d.pat, 'var(--acc)') + '</svg><b>' + d.short + '</b></button>';
+          + '<svg viewBox="0 0 100 130">' + art(d.n, d.pat, '#b8780a') + '</svg><b>' + d.short + '</b></button>';
       }).join('') + '</div>'
       + '<p class="note">كل تصميم ليه خانته ورسمته وقائمة قصه. الشبابيك والسور هييجوا في إصدار جاي بنفس الطريقة.</p></div>';
     sec.innerHTML = h;
@@ -3639,9 +3639,9 @@ if (typeof module !== 'undefined') module.exports = CRIT;
       };
     });
     var tl = document.createElement('button'); tl.className = 'tile'; tl.setAttribute('data-go', 'drlib');
-    tl.innerHTML = '<svg viewBox="0 0 80 80"><g fill="none" stroke="var(--o)" stroke-linejoin="round" stroke-linecap="round">'
-      + '<rect x="6" y="8" width="30" height="64" stroke-width="2.4"/><path d="M13 8V72M20 8V72M27 8V72" stroke-width="1.4"/>'
-      + '<rect x="44" y="8" width="30" height="64" stroke-width="2.4"/><path d="M44 40H74" stroke-width="1.6"/><path d="M51 8V40M58 8V40M65 8V40M51 40V72M58 40V72M65 40V72" stroke-width="1.4"/></g></svg>'
+    tl.innerHTML = '<svg viewBox="0 0 80 80"><g fill="none" stroke="#b8780a" stroke-linejoin="round" stroke-linecap="round">'
+      + '<rect x="6" y="8" width="30" height="64" stroke-width="2.6"/><path d="M13 8V72M20 8V72M27 8V72" stroke-width="1.8"/>'
+      + '<rect x="44" y="8" width="30" height="64" stroke-width="2.6"/><path d="M44 40H74" stroke-width="1.9"/><path d="M51 8V40M58 8V40M65 8V40M51 40V72M58 40V72M65 40V72" stroke-width="1.8"/></g></svg>'
       + '<b>باب كريتال</b><small>١٢ تصميم</small>';
     tl.onclick = function () { show('drlib'); };
     document.querySelector('#v-home .grid').appendChild(tl);
@@ -3712,8 +3712,8 @@ if (typeof module !== 'undefined') module.exports = CRIT;
   }
   U.defView({
     id: 'sts', title: 'سلم حديد مستقيم',
-    icon: '<path d="M8 66V54h14V42h14V30h14V18h14V6" fill="none" stroke="var(--o)" stroke-width="3.4" stroke-linejoin="round"/>'
-      + '<path d="M8 66L64 10" fill="none" stroke="var(--o)" stroke-width="2" stroke-dasharray="4 3"/>',
+    icon: '<path d="M8 66V54h14V42h14V30h14V18h14V6" fill="none" stroke="#b8780a" stroke-width="3.4" stroke-linejoin="round"/>'
+      + '<path d="M8 66L64 10" fill="none" stroke="#b8780a" stroke-width="2" stroke-dasharray="4 3"/>',
     fields: [
       { id: 'K', label: 'طريقة الحساب', opts: [['tread', 'أحدد عمق الدرجة'], ['run', 'أحدد الطول المتاح'], ['riser', 'أثبّت الصعاد']], val: 'tread', full: true },
       F('R', 'الارتفاع الكلي دور لدور (مم)', 2800),
@@ -3735,8 +3735,8 @@ if (typeof module !== 'undefined') module.exports = CRIT;
     calc: function (p, out) { stairCalc(p, out); }
   });
   var stile = document.createElement('button'); stile.className = 'tile'; stile.setAttribute('data-go', 'sts');
-  stile.innerHTML = '<svg viewBox="0 0 80 80"><path d="M8 66V54h14V42h14V30h14V18h14V6" fill="none" stroke="var(--o)" stroke-width="3.4" stroke-linejoin="round"/>'
-    + '<path d="M8 66L64 10" fill="none" stroke="var(--o)" stroke-width="2" stroke-dasharray="4 3"/></svg><b>سلم حديد مستقيم</b><small>صعاد وزاوية وقص</small>';
+  stile.innerHTML = '<svg viewBox="0 0 80 80"><path d="M8 66V54h14V42h14V30h14V18h14V6" fill="none" stroke="#b8780a" stroke-width="3.4" stroke-linejoin="round"/>'
+    + '<path d="M8 66L64 10" fill="none" stroke="#b8780a" stroke-width="2" stroke-dasharray="4 3"/></svg><b>سلم حديد مستقيم</b><small>صعاد وزاوية وقص</small>';
   stile.onclick = function () { show('sts'); };
   document.querySelector('#v-home .grid').appendChild(stile);
   CRITV.push({ id: 'sts', kind: 'stair', title: 'سلم حديد مستقيم', fields: ['K', 'R', 'g', 'runAvail', 'rWant', 'landing', 'C', 'rmin', 'rmax', 'B', 'nos', 'SP', 'TR', 'tthk', 'kgm'] });
@@ -3791,9 +3791,9 @@ if (typeof module !== 'undefined') module.exports = CRIT;
 
   U.defView({
     id: 'acut', title: 'قص بزاوية',
-    icon: '<path d="M10 62 L10 18 L62 62 Z" fill="none" stroke="var(--o)" stroke-width="3" stroke-linejoin="round"/>'
-      + '<path d="M10 62 L66 62" stroke="var(--o)" stroke-width="2" stroke-dasharray="4 3"/>'
-      + '<path d="M14 58 L26 58" stroke="var(--o)" stroke-width="2"/>',
+    icon: '<path d="M10 62 L10 18 L62 62 Z" fill="none" stroke="#b8780a" stroke-width="3" stroke-linejoin="round"/>'
+      + '<path d="M10 62 L66 62" stroke="#b8780a" stroke-width="2" stroke-dasharray="4 3"/>'
+      + '<path d="M14 58 L26 58" stroke="#b8780a" stroke-width="2"/>',
     fields: [
       { id: 'K', label: 'القطاع', opts: [['fl', 'صاج / خوصة'], ['ch', 'كمرة U'], ['km', 'كمرة'], ['bx', 'علبة'], ['an', 'زاوية'], ['ip', 'كمرة IP']], val: 'fl', full: true },
       F('phi', 'زاوية القطع من محور القطعة (درجة)', 45),
@@ -3813,8 +3813,8 @@ if (typeof module !== 'undefined') module.exports = CRIT;
   });
   document.querySelector('#v-home .grid').appendChild(U.DEF.acut.tile);
   var tl = U.DEF.acut.tile; tl.onclick = function () { show('acut'); };
-  tl.innerHTML = '<svg viewBox="0 0 80 80"><path d="M10 62 L10 18 L62 62 Z" fill="none" stroke="var(--o)" stroke-width="3" stroke-linejoin="round"/>'
-    + '<path d="M10 62 L66 62" stroke="var(--o)" stroke-width="2" stroke-dasharray="4 3"/></svg><b>قص بزاوية</b><small>زاوية الشطف وسلم الزوايا</small>';
+  tl.innerHTML = '<svg viewBox="0 0 80 80"><path d="M10 62 L10 18 L62 62 Z" fill="none" stroke="#b8780a" stroke-width="3" stroke-linejoin="round"/>'
+    + '<path d="M10 62 L66 62" stroke="#b8780a" stroke-width="2" stroke-dasharray="4 3"/></svg><b>قص بزاوية</b><small>زاوية الشطف وسلم الزوايا</small>';
 
   var src = document.getElementById('acutGo');
   if (src) src.insertAdjacentHTML('beforebegin', '<p class="note" id="acutSrc" style="display:none"></p>');
@@ -4137,7 +4137,7 @@ if (typeof module !== 'undefined') module.exports = CRIT;
   window.__FURN = window.__FURN || {};
   window.__FURN.chair = chairCalc;
   U.defView({
-    id: 'fch', title: 'كرسي كابولي', icon: '<g fill="none" stroke="var(--o)" stroke-width="1.8" stroke-linejoin="round"><path d="M12 70 H60 V44 H20 L22 22 H52"/><path d="M46 44 L54 12"/><path d="M22 44 H56" stroke-width="1"/></g>',
+    id: 'fch', title: 'كرسي كابولي', icon: '<g fill="none" stroke="#b8780a" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="M12 70 H60 V44 H20 L22 22 H52"/><path d="M46 44 L54 12"/><path d="M22 44 H56" stroke-width="1.7"/></g>',
     fields: chairFields,
     hint: 'المقاسات بالسنتيمتر زي باقي التطبيق، وجدول القص بالمللي. الميل والكور بيتحسب منهم الطول، وكل خانة تتعدل.',
     diag: sectSvg([{ w: 40, h: 40, t: 2, s: 2.4, lab: '40×40', sub: 'ماسورة مربع ٤٠×٤٠ - سمك ٢ مم' }]),
@@ -4205,7 +4205,7 @@ if (typeof module !== 'undefined') module.exports = CRIT;
     { id: 'wall', label: 'سمك الماسورة (مم)', val: 2.0 }, { id: 'gl', label: 'سمك الزجاج (مم)', val: 10 }
   ];
   U.defView({
-    id: 'fxt', title: 'ترابيزة X', icon: '<g fill="none" stroke="var(--o)" stroke-width="1.8" stroke-linejoin="round"><rect x="10" y="18" width="60" height="7" rx="1.5"/><path d="M16 25 L64 70 M64 25 L16 70"/><path d="M12 74 H68" stroke-width="1"/></g>',
+    id: 'fxt', title: 'ترابيزة X', icon: '<g fill="none" stroke="#b8780a" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><rect x="10" y="18" width="60" height="7" rx="1.5"/><path d="M16 25 L64 70 M64 25 L16 70"/><path d="M12 74 H68" stroke-width="1.7"/></g>',
     fields: xtFields,
     hint: 'القطاع مش مطبوع على صورة الإعلان، والافتراضي ٤٠×٤٠ مم ويتعدل. الزجاج بيقعد على ٤ كراسي.',
     diag: sectSvg([{ w: 40, h: 40, t: 2, s: 2.4, lab: '40×40', sub: 'القطاع مفترض ٤٠×٤٠ - سمك ٢ مم' }]),
@@ -4273,7 +4273,7 @@ if (typeof module !== 'undefined') module.exports = CRIT;
     { id: 'gl', label: 'سمك الزجاج (مم)', val: 10 }, { id: 'op', label: 'الجانب المفتوح للتقفيل', opts: [['1', 'مفتوح'], ['0', 'مقفول']], val: '1', full: true }
   ];
   U.defView({
-    id: 'fns', title: 'طقم ترابيزات', icon: '<g fill="none" stroke="var(--o)" stroke-width="1.8" stroke-linejoin="round"><rect x="26" y="14" width="40" height="5"/><path d="M29 19 V52 M63 19 V52"/><path d="M29 48 H63" stroke-width="1"/><rect x="6" y="34" width="40" height="5"/><path d="M9 39 V70 M43 39 V70"/><path d="M9 66 H43" stroke-width="1"/></g>',
+    id: 'fns', title: 'طقم ترابيزات', icon: '<g fill="none" stroke="#b8780a" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><rect x="26" y="14" width="40" height="5"/><path d="M29 19 V52 M63 19 V52"/><path d="M29 48 H63" stroke-width="1.7"/><rect x="6" y="34" width="40" height="5"/><path d="M9 39 V70 M43 39 V70"/><path d="M9 66 H43" stroke-width="1.7"/></g>',
     fields: nestFields,
     hint: 'الترابيزتين بيتقفلوا في بعض، والجانب المفتوح بيدخل جوه التانية. الفرق بين الارتفاعين هو اللي بيحدد الخلوص.',
     diag: sectSvg([{ w: 40, h: 40, t: 2, s: 2.2, lab: '40×40', sub: 'إطار' }, { w: 40, h: 20, t: 2, s: 2.2, lab: '\u200E40×20', sub: 'عارضة سفلية' }]),
@@ -4326,7 +4326,7 @@ if (typeof module !== 'undefined') module.exports = CRIT;
     { id: 'pt', label: 'سمك لوح القاعدة (مم)', val: 5 }, { id: 'nc', label: 'عدد العوارض', val: 4 }
   ];
   U.defView({
-    id: 'ftr', title: 'تربيعة (عربة)', icon: '<g fill="none" stroke="var(--o)" stroke-width="1.8" stroke-linejoin="round"><path d="M26 22 V70 M54 22 V70"/><path d="M26 22 a4 4 0 0 1 4 -4 H50 a4 4 0 0 1 4 4"/><path d="M26 32 H54 M26 42 H54 M26 52 H54 M26 62 H54" stroke-width="1"/><circle cx="26" cy="76" r="5"/><circle cx="54" cy="76" r="5"/><path d="M18 83 H62" stroke-width="2.4"/></g>',
+    id: 'ftr', title: 'تربيعة (عربة)', icon: '<g fill="none" stroke="#b8780a" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="M26 22 V70 M54 22 V70"/><path d="M26 22 a4 4 0 0 1 4 -4 H50 a4 4 0 0 1 4 4"/><path d="M26 32 H54 M26 42 H54 M26 52 H54 M26 62 H54" stroke-width="1.7"/><circle cx="26" cy="76" r="5"/><circle cx="54" cy="76" r="5"/><path d="M18 83 H62" stroke-width="3"/></g>',
     fields: trFields,
     hint: 'التربيعة عربة نقل، ومسجلة جوه أثاث حديد في مجموعة عربيات ومعدات. المقاسات اللي على الإعلان مطبوعة، والباقي افتراض بيتعدل.',
     diag: sectSvg([{ round: 1, d: 30, t: 2, s: 2.6, lab: 'Ø30', sub: 'ماسورة الجسم - سمك ٢ مم' }, { round: 1, d: 25, t: 2, s: 2.6, lab: 'Ø25', sub: 'العوارض والمحور' }]),
@@ -4441,23 +4441,34 @@ if (typeof module !== 'undefined') module.exports = CRIT;
     { id: 'w11', name: 'شباك ثابت بسيط', tag: 'ثابت', pat: 'plain', leaf: 1, w: 80, h: 100, tr: 0, sh: 0 },
     { id: 'w12', name: 'شباك مدخل', tag: 'مفصلي', pat: 'grid', leaf: 1, w: 100, h: 190, tr: 0, sh: 10 }
   ];
-  function winArt(d) {
+  (function () {
+    var ns = 'http://www.w3.org/2000/svg';
+    var sv = document.createElementNS(ns, 'svg');
+    sv.setAttribute('width', '0'); sv.setAttribute('height', '0'); sv.style.position = 'absolute';
+    sv.innerHTML = '<defs><clipPath id="winClip80"><rect x="11" y="13" width="58" height="58"/></clipPath></defs>';
+    document.body.appendChild(sv);
+  })();
+  var TILE_INK = '#b8780a';
+  function winArt(d, col, k) {
+    col = col || TILE_INK; k = k || 1;
     var o = 6, w = 68, h = 68, y = 8, i, s = '';
-    s += '<rect x="' + o + '" y="' + y + '" width="' + w + '" height="' + h + '" stroke-width="2.4"/>';
+    function SW(v) { return ' stroke="' + col + '" fill="none" stroke-width="' + (v * k) + '"'; }
+    s += '<rect x="' + o + '" y="' + y + '" width="' + w + '" height="' + h + '"' + SW(2.4) + '/>';
     var ix = o + 5, iy = y + 5, iw = w - 10, ih = h - 10;
     if (d.pat === 'bars' || d.pat === 'scr' || d.pat === 'scrf') {
-      for (i = 1; i < 7; i++) s += '<path d="M' + (ix + iw * i / 7) + ' ' + iy + 'V' + (iy + ih) + '" stroke-width="1"/>';
-      if (d.pat === 'scr' || d.pat === 'scrf') s += '<path d="M' + ix + ' ' + (iy + ih * 0.3) + 'H' + (ix + iw) + '" stroke-width="1.6"/>';
+      for (i = 1; i < 7; i++) s += '<path d="M' + (ix + iw * i / 7) + ' ' + iy + 'V' + (iy + ih) + '"' + SW(1) + '/>';
+      if (d.pat === 'scr' || d.pat === 'scrf') s += '<path d="M' + ix + ' ' + (iy + ih * 0.3) + 'H' + (ix + iw) + '"' + SW(1.6) + '/>';
     }
-    if (d.pat === 'lat') { for (i = -3; i <= 4; i++) s += '<path d="M' + (ix + i * 12) + ' ' + iy + 'L' + (ix + i * 12 + 44) + ' ' + (iy + ih) + '" stroke-width=".9"/><path d="M' + (ix + i * 12) + ' ' + (iy + ih) + 'L' + (ix + i * 12 + 44) + ' ' + iy + '" stroke-width=".9"/>'; }
-    if (d.pat === 'grid') { for (i = 1; i < 5; i++) s += '<path d="M' + (ix + iw * i / 5) + ' ' + iy + 'V' + (iy + ih) + '" stroke-width="1"/>'; for (i = 1; i < 5; i++) s += '<path d="M' + ix + ' ' + (iy + ih * i / 5) + 'H' + (ix + iw) + '" stroke-width="1"/>'; }
-    if (d.pat === 'panel') s += '<rect x="' + (ix + iw * 0.28) + '" y="' + (iy + ih * 0.3) + '" width="' + iw * 0.44 + '" height="' + ih * 0.4 + '" stroke-width="1.6"/>';
-    if (d.tr) s += '<path d="M' + o + ' ' + (y + 18) + 'H' + (o + w) + '" stroke-width="1.8"/>';
-    if (d.leaf === 2) s += '<path d="M' + (o + w / 2) + ' ' + y + 'V' + (y + h) + '" stroke-width="1.8"/>';
-    s += '<path d="M2 ' + (y + h + 5) + 'H78" stroke-width="2.4"/>';
+    if (d.pat === 'lat') { s += '<g clip-path="url(#winClip80)" fill="none" stroke="' + col + '">'; for (i = -3; i <= 4; i++) s += '<path d="M' + (ix + i * 12) + ' ' + iy + 'L' + (ix + i * 12 + 44) + ' ' + (iy + ih) + '"' + SW(0.9) + '/><path d="M' + (ix + i * 12) + ' ' + (iy + ih) + 'L' + (ix + i * 12 + 44) + ' ' + iy + '"' + SW(0.9) + '/>'; s += '</g>'; }
+    if (d.pat === 'grid') { for (i = 1; i < 5; i++) s += '<path d="M' + (ix + iw * i / 5) + ' ' + iy + 'V' + (iy + ih) + '"' + SW(1) + '/>'; for (i = 1; i < 5; i++) s += '<path d="M' + ix + ' ' + (iy + ih * i / 5) + 'H' + (ix + iw) + '"' + SW(1) + '/>'; }
+    if (d.pat === 'panel') s += '<rect x="' + (ix + iw * 0.28) + '" y="' + (iy + ih * 0.3) + '" width="' + iw * 0.44 + '" height="' + ih * 0.4 + '"' + SW(1.6) + '/>';
+    if (d.tr) s += '<path d="M' + o + ' ' + (y + 18) + 'H' + (o + w) + '"' + SW(1.8) + '/>';
+    if (d.leaf === 2) s += '<path d="M' + (o + w / 2) + ' ' + y + 'V' + (y + h) + '"' + SW(1.8) + '/>';
+    s += '<path d="M2 ' + (y + h + 2) + 'H78"' + SW(2.4) + '/>';
     return s;
   }
-  window.__WIN = { designs: WD, calc: winCalc };
+  function winTile(d) { return winArt(d, TILE_INK, 1.5); }
+  window.__WIN = { designs: WD, calc: winCalc, art: winTile };
   WD.forEach(function (d) {
     var fields = [
       { id: 'W', label: 'عرض الفتحة (سم)', val: d.w }, { id: 'H', label: 'ارتفاع الفتحة (سم)', val: d.h },
@@ -4469,10 +4480,10 @@ if (typeof module !== 'undefined') module.exports = CRIT;
       { id: 'OP', label: 'نوع الفتح', opts: [['h', 'مفصلي'], ['f', 'ثابت'], ['s', 'سحاب']], val: d.tag === 'ثابت' ? 'f' : (d.tag === 'سحاب' ? 's' : 'h'), full: true }
     ];
     U.defView({
-      id: d.id, title: d.name, icon: winArt(d),
+      id: d.id, title: d.name, icon: winTile(d),
       fields: fields,
       hint: 'المقاسات بالسنتيمتر، وقائمة القص بالمللي. ' + d.tag + ' — ' + (d.leaf === 2 ? 'درفتين' : 'درفة واحدة') + '.',
-      diag: '<g transform="translate(70,14) scale(2)" fill="none" stroke="#263238">' + winArt(d) + '</g>',
+      diag: '<g transform="translate(70,14) scale(2)" fill="none" stroke="#263238">' + winArt(d, '#263238') + '</g>',
       calc: function (p, out) {
         var o = { W: V(p, 'W') * 10, H: V(p, 'H') * 10, wg: V(p, 'wg') * 10, fp: V(p, 'fp'), sl: V(p, 'sl'), bp: V(p, 'bp'), bs: V(p, 'bs'), gs: V(p, 'gs'), tr: V(p, 'tr'), sh: V(p, 'sh'), leaf: d.leaf, pat: d.pat, OP: VS(p, 'OP') };
         if (!(o.W > 0 && o.H > 0) || o.fp <= 0) { bad(out, 'راجع المقاسات.'); return; }
@@ -4539,20 +4550,7 @@ if (typeof module !== 'undefined') module.exports = CRIT;
   if (!sec) return;
   var old = sec.querySelector('.drgrid');
   var WD = (window.__WIN || {}).designs || [];
-  function art(d) {
-    // same art as the tile icons
-    var o = 6, w = 68, h = 68, y = 8, i, s = '';
-    s += '<rect x="' + o + '" y="' + y + '" width="' + w + '" height="' + h + '" stroke-width="2.4"/>';
-    var ix = o + 5, iy = y + 5, iw = w - 10, ih = h - 10;
-    if (d.pat === 'bars' || d.pat === 'scr' || d.pat === 'scrf') { for (i = 1; i < 7; i++) s += '<path d="M' + (ix + iw * i / 7) + ' ' + iy + 'V' + (iy + ih) + '" stroke-width="1"/>'; }
-    if (d.pat === 'lat') { for (i = -3; i <= 4; i++) s += '<path d="M' + (ix + i * 12) + ' ' + iy + 'L' + (ix + i * 12 + 44) + ' ' + (iy + ih) + '" stroke-width=".9"/><path d="M' + (ix + i * 12) + ' ' + (iy + ih) + 'L' + (ix + i * 12 + 44) + ' ' + iy + '" stroke-width=".9"/>'; }
-    if (d.pat === 'grid') { for (i = 1; i < 5; i++) s += '<path d="M' + (ix + iw * i / 5) + ' ' + iy + 'V' + (iy + ih) + '" stroke-width="1"/><path d="M' + ix + ' ' + (iy + ih * i / 5) + 'H' + (ix + iw) + '" stroke-width="1"/>'; }
-    if (d.pat === 'panel') s += '<rect x="' + (ix + iw * 0.28) + '" y="' + (iy + ih * 0.3) + '" width="' + iw * 0.44 + '" height="' + ih * 0.4 + '" stroke-width="1.6"/>';
-    if (d.tr) s += '<path d="M' + o + ' ' + (y + 18) + 'H' + (o + w) + '" stroke-width="1.8"/>';
-    if (d.leaf === 2) s += '<path d="M' + (o + w / 2) + ' ' + y + 'V' + (y + h) + '" stroke-width="1.8"/>';
-    s += '<path d="M2 ' + (y + h + 5) + 'H78" stroke-width="2.4"/>';
-    return '<svg viewBox="0 0 80 80">' + s + '</svg>';
-  }
+  function art(d) { return (window.__WIN && window.__WIN.art) ? window.__WIN.art(d) : ''; }
   var FUR = [['fch', 'كرسي كابولي', '٤٠×٤٠'], ['fxt', 'ترابيزة X', 'زجاج'], ['fns', 'طقم ترابيزات', '٢ مقاسات'], ['ftr', 'تربيعة', 'عربيات ومعدات']];
   var furTiles = FUR.map(function (f) {
     var d = (window.UI2 && window.UI2.DEF) ? window.UI2.DEF[f[0]] : null;
@@ -4560,7 +4558,7 @@ if (typeof module !== 'undefined') module.exports = CRIT;
     return '<button class="tile" type="button" data-go="' + f[0] + '">' + inner + '</button>';
   }).join('');
   var winTiles = WD.map(function (d) {
-    return '<button class="tile" type="button" data-go="' + d.id + '">' + art(d) + '<b>' + d.name + '</b></button>';
+    return '<button class="tile" type="button" data-go="' + d.id + '"><svg viewBox="0 0 80 80">' + art(d) + '</svg><b>' + d.name + '</b></button>';
   }).join('');
   sec.innerHTML = '<div class="card" style="padding:10px">'
     + '<div class="searchbox" style="background:#0a213a;border:1px solid #3d6a96;border-radius:12px;padding:10px 12px;color:#9db9d4;font-size:14px;margin-bottom:6px">ابحث عن شكل… (باب، شباك، كرسي، ترابيزة)</div>'
@@ -4595,6 +4593,169 @@ if (typeof module !== 'undefined') module.exports = CRIT;
     var sm = ht.querySelector('small'); if (sm) sm.textContent = '٢٨ شكل';
   }
   window.__LIB12 = { doors: 12, windows: WD.length, furn: FUR.length };
+})();
+
+// ===== v1.3: الرئيسية بالتقسيمات الثمانية =====
+// كل التقسيمات بتعرض نسخ من نفس البلاطات اللي في شبكة الرئيسية (الأصل بيفضل مكانه مخفي،
+// فالبحث والفهرس والفحص الداخلي بيلاقوه زي ما هو).
+(function () {
+  setTimeout(function () {
+    var home = document.getElementById('v-home');
+    if (!home) return;
+    var grid = home.querySelector('.grid');
+    var lib = document.getElementById('v-drlib');
+    if (!grid || !lib) return;
+
+    function ar(n) { return String(n).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[+d]; }); }
+
+    // ---------- كارتات التقسيمات ----------
+    var st = document.createElement('style');
+    st.textContent = '.sectWrap{display:flex;flex-direction:column;gap:9px;margin-top:4px}'
+      + '.sect{display:flex;align-items:center;gap:10px;width:100%;background:var(--card);border:1px solid var(--line);'
+      + 'border-radius:16px;padding:11px 12px;cursor:pointer;font:inherit;color:inherit;text-align:start;'
+      + 'box-shadow:0 1px 3px rgba(0,0,0,.10)}'
+      + '.sect:active{transform:scale(.995)}'
+      + '.sect .stxt{flex:1 1 auto;min-width:0}'
+      + '.sect .stxt b{display:block;font-size:16.5px;font-weight:800;line-height:1.25}'
+      + '.sect .stxt small{display:block;color:var(--mute);font-size:11.5px;line-height:1.5;margin-top:3px}'
+      + '.sect .sart{display:flex;align-items:center;gap:3px;flex:0 0 auto;max-width:120px;overflow:hidden}'
+      + '.sect .sart svg{width:38px;height:38px;display:block;flex:0 0 auto}'
+      + '.sect .sch{flex:0 0 auto;color:var(--mute);font-size:20px;line-height:1}'
+      + '.snew{background:var(--acc);color:var(--accink);font-size:10px;border-radius:9px;padding:1px 6px;'
+      + 'margin-inline-start:6px;vertical-align:middle;font-weight:700}'
+      + '.idxrow{display:block;width:100%;margin-top:12px;background:transparent;color:var(--mute);font:inherit;'
+      + 'font-size:13.5px;border:1.5px dashed var(--line);border-radius:14px;padding:12px 10px;cursor:pointer;text-align:center}'
+      + '#srch::placeholder{color:var(--mute);opacity:1}';
+    document.head.appendChild(st);
+
+    var WINS = [], FUR = ['fch', 'fxt', 'fns'], CART = ['ftr'], i;
+    for (i = 1; i <= 12; i++) WINS.push('w' + i);
+    var MOVED = { tools: 1, wt: 1, acut: 1, bn: 1, sts: 1, st: 1, wn: 1, ix: 1, drlib: 1 };
+    WINS.concat(FUR, CART).forEach(function (id) { MOVED[id] = 1; });
+
+    var homeTiles = Array.prototype.slice.call(grid.querySelectorAll('.tile'));
+    var byId = {};
+    homeTiles.forEach(function (t) { byId[t.getAttribute('data-go')] = t; });
+    var shapes = homeTiles.map(function (t) { return t.getAttribute('data-go'); })
+      .filter(function (id) { return id && !MOVED[id]; });
+
+    var SEC = [
+      { id: 's1', name: 'فرد الصاج والأشكال', sub: 'مسلوب، كوع، تي، مخروط، مربع لدائرة، دكت، كور وقباب', ids: shapes, src: 'home', cls: 'grid' },
+      { id: 's2', name: 'الأوزان', sub: 'وزن الحديد والصاج، ووزن الزاوية والمجرى والعارضة', ids: ['tools', 'wt'], src: 'home', cls: 'grid' },
+      { id: 's3', name: 'قص وزوايا', sub: 'قص بزاوية، وثني الصاج والسيخ', ids: ['acut', 'bn'], src: 'home', cls: 'grid' },
+      { id: 's4', name: 'سلالم', sub: 'سلم حديد مستقيم، سلم لولبي، سلم دوران بدرجات مروحية', ids: ['sts', 'st', 'wn'], src: 'home', cls: 'grid' },
+      { id: 's5', name: 'أبواب', sub: 'درفة ودرفتين، قضبان وسكرول، لوحة ومعينات', ids: null, src: 'libDoors', cls: 'drgrid' },
+      { id: 's6', name: 'شبابيك', sub: 'قضبان، معينات، سكرول، لوحة، شراعة، سحاب', ids: WINS, src: 'libWin', cls: 'drgrid', isNew: 1 },
+      { id: 's7', name: 'أثاث حديد', sub: 'كرسي كابولي (ومنه بنش مقعدين)، ترابيزة X، طقم ترابيزات', ids: FUR, src: 'libFur', cls: 'drgrid', isNew: 1 },
+      { id: 's8', name: 'عربيات ومعدات', sub: 'تربيعة (عربة) نقل ومعدات الورشة', ids: CART, src: 'libFur', cls: 'drgrid', isNew: 1 }
+    ];
+
+    function scopeOf(s) {
+      if (s.src === 'libDoors') return lib.querySelectorAll('.drgrid')[0];
+      if (s.src === 'libWin') return lib.querySelector('.wingrid');
+      if (s.src === 'libFur') return lib.querySelector('.furgrid');
+      return null;
+    }
+    function srcTile(s, id) {
+      if (s.src === 'home') return byId[id] || null;
+      var sc = scopeOf(s);
+      return sc && id ? sc.querySelector('.tile[data-go="' + id + '"]') : null;
+    }
+
+    var footer = document.querySelector('footer');
+    var made = [];
+    SEC.forEach(function (s) {
+      var sec = document.createElement('section');
+      sec.id = 'v-' + s.id;
+      sec.className = 'hide';
+      sec.innerHTML = '<div class="card"><div class="' + s.cls + '" id="' + s.id + 'G"></div>'
+        + '<p class="note">' + s.sub + '</p></div>';
+      footer.insertAdjacentElement('beforebegin', sec);
+      if (views.indexOf(s.id) < 0) views.push(s.id);
+      titles[s.id] = s.name;
+      var g = sec.querySelector('#' + s.id + 'G');
+      var ids = s.ids;
+      if (!ids) {
+        var sc = scopeOf(s);
+        ids = sc ? Array.prototype.slice.call(sc.querySelectorAll('.tile')).map(function (t) { return t.getAttribute('data-go'); }) : [];
+      }
+      ids.forEach(function (id) {
+        var t = srcTile(s, id);
+        if (!t) return;
+        var c = t.cloneNode(true);
+        c.style.display = '';
+        c.onclick = function () { show(id); };
+        g.appendChild(c);
+      });
+      s.count = g.querySelectorAll('.tile').length;
+      var pn = sec.querySelector('p.note');
+      if (pn) pn.textContent = s.sub + ' · ' + ar(s.count) + ' شاشة';
+      s.el = sec;
+      made.push(s);
+    });
+
+    // ---------- الرئيسية: الكارتات بدل الشبكة ----------
+    var wrap = document.createElement('div');
+    wrap.className = 'sectWrap';
+    made.forEach(function (s) {
+      var arts = Array.prototype.slice.call(s.el.querySelectorAll('.tile svg')).slice(0, 3)
+        .map(function (sv) { return sv.outerHTML; }).join('');
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'sect';
+      b.innerHTML = '<span class="stxt"><b>' + s.name + (s.isNew ? ' <span class="snew">جديد</span>' : '') + '</b>'
+        + '<small>' + s.sub + ' · ' + ar(s.count) + ' شاشة</small></span>'
+        + '<span class="sart">' + arts + '</span><span class="sch">‹</span>';
+      b.onclick = function () { show(s.id); };
+      wrap.appendChild(b);
+    });
+    grid.parentNode.insertBefore(wrap, grid);
+
+    var h2 = home.querySelector('h2');
+    if (h2) h2.textContent = 'التقسيمات';
+
+    // الفهرس الكامل تحت التقسيمات
+    var ixTile = byId.ix;
+    var ixN = '';
+    if (ixTile) {
+      var mm = ixTile.textContent.match(/(\d+)\s*\/\s*(\d+)/);
+      if (mm) ixN = ' — ' + ar(mm[2]) + ' شكل';
+    }
+    var idxRow = document.createElement('button');
+    idxRow.type = 'button';
+    idxRow.className = 'idxrow';
+    idxRow.innerHTML = 'الفهرس الكامل' + ixN + '، والبحث بيشمل كل التقسيمات';
+    idxRow.onclick = function () { show('ix'); };
+    wrap.parentNode.insertBefore(idxRow, grid);
+
+    // الشبكة الأصلية تفضل في الصفحة (مخفية) عشان البحث والفهرس والفحص
+    grid.style.display = 'none';
+    if (ixTile) ixTile.style.display = 'none';
+
+    // ---------- البحث: بيدوّر في كل التقسيمات ----------
+    var srch = document.getElementById('srch'), srchN = document.getElementById('srchN');
+    if (srch) {
+      var oldIn = srch.oninput;
+      srch.placeholder = 'ابحث عن شكل: لا مركزي، شباك، كرسي…';
+      srch.oninput = function () {
+        var q = this.value.trim();
+        if (oldIn) oldIn.call(this);
+        if (byId.drlib) byId.drlib.style.display = 'none';
+        if (ixTile) ixTile.style.display = 'none';
+        grid.style.display = q ? '' : 'none';
+        wrap.style.display = q ? 'none' : '';
+        idxRow.style.display = q ? 'none' : '';
+        if (srchN && q) { var mn = srchN.textContent.match(/(\d+)/); if (mn) srchN.textContent = srchN.textContent.replace(mn[1], ar(mn[1])); }
+        if (!q && srchN) srchN.textContent = '';
+      };
+    }
+
+    window.__HOME13 = {
+      sections: made.map(function (s) { return { id: s.id, name: s.name, count: s.count }; }),
+      shapes: shapes.length,
+      total: made.reduce(function (a, s) { return a + s.count; }, 0)
+    };
+  }, 0);
 })();
 
 // ===== index screen =====
@@ -4862,9 +5023,9 @@ drawEccDiag = function () {
 
   // --- defect: duplicate tile icon (cone and cs were identical) ---
   var cs = document.querySelector('#v-home .tile[data-go="cs"] svg');
-  if (cs) cs.innerHTML = '<path d="M40 8 L62 40 H18 Z" stroke="var(--o)" stroke-width="1.6" fill="none" stroke-linejoin="round"/>'
-    + '<path d="M30 40 v10 M50 40 v10" stroke="var(--o)" stroke-width="1.6"/>'
-    + '<ellipse cx="40" cy="50" rx="10" ry="3.4" stroke="var(--o)" stroke-width="1.6" fill="none"/>';
+  if (cs) cs.innerHTML = '<path d="M40 8 L62 40 H18 Z" stroke="#b8780a" stroke-width="1.6" fill="none" stroke-linejoin="round"/>'
+    + '<path d="M30 40 v10 M50 40 v10" stroke="#b8780a" stroke-width="1.6"/>'
+    + '<ellipse cx="40" cy="50" rx="10" ry="3.4" stroke="#b8780a" stroke-width="1.6" fill="none"/>';
 
   // --- defect: index screen title did not match its tile ---
   var ixTile = document.querySelector('#v-home .tile[data-go="ix"] b');
@@ -5027,7 +5188,7 @@ drawEccDiag = function () {
 
 // ===== v14b: 3D morphing welcome icon (approved by Ahmed) + splash + version chip =====
 (function () {
-  var VER = '1.2', VERAR = '١٫٢';
+  var VER = '1.3', VERAR = '١٫٣';
   var INNER = '<defs><linearGradient id="mxFace" x1="0.12" y1="0" x2="0.78" y2="1"><stop offset="0" stop-color="#fff6c9"/><stop offset="0.2" stop-color="#ffe27a"/><stop offset="0.52" stop-color="#f7c333"/><stop offset="0.8" stop-color="#d8930f"/><stop offset="1" stop-color="#b26c07"/></linearGradient><linearGradient id="mxSide" x1="0" y1="0" x2="0.55" y2="1"><stop offset="0" stop-color="#a5600a"/><stop offset="0.5" stop-color="#7a4205"/><stop offset="1" stop-color="#452103"/></linearGradient><linearGradient id="mxBevel" x1="0.1" y1="0" x2="0.9" y2="1"><stop offset="0" stop-color="#fffdf2"/><stop offset="0.32" stop-color="#ffeaa8"/><stop offset="0.6" stop-color="#dfa22a"/><stop offset="1" stop-color="#7f4a05"/></linearGradient><linearGradient id="mxSheen" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="0.42" stop-color="#fff" stop-opacity=".6"/><stop offset="0.58" stop-color="#fff" stop-opacity=".6"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><filter id="mxBlur" x="-45%" y="-45%" width="190%" height="190%"><feGaussianBlur stdDeviation="7"/></filter><filter id="mxAo" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.6"/></filter><clipPath id="mxClip"><polygon points="34.0,100.0 121.7,21.0 138.2,44.6 148.5,71.5 152.0,100.0 148.5,128.5 138.2,155.4 121.7,179.0"><animate attributeName="points" dur="10s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.22;.30;.46;.54;.70;.78;1" keySplines=".42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1" values="34.0,100.0 121.7,21.0 138.2,44.6 148.5,71.5 152.0,100.0 148.5,128.5 138.2,155.4 121.7,179.0;34.0,100.0 121.7,21.0 138.2,44.6 148.5,71.5 152.0,100.0 148.5,128.5 138.2,155.4 121.7,179.0;36.0,36.0 150.0,36.0 150.0,64.0 150.0,92.0 92.0,92.0 92.0,123.0 92.0,154.0 36.0,154.0;36.0,36.0 150.0,36.0 150.0,64.0 150.0,92.0 92.0,92.0 92.0,123.0 92.0,154.0 36.0,154.0;152.0,152.0 138.0,100.0 100.0,62.0 48.0,48.0 48.0,100.0 74.0,107.0 93.0,126.0 100.0,152.0;152.0,152.0 138.0,100.0 100.0,62.0 48.0,48.0 48.0,100.0 74.0,107.0 93.0,126.0 100.0,152.0;34.0,100.0 121.7,21.0 138.2,44.6 148.5,71.5 152.0,100.0 148.5,128.5 138.2,155.4 121.7,179.0;34.0,100.0 121.7,21.0 138.2,44.6 148.5,71.5 152.0,100.0 148.5,128.5 138.2,155.4 121.7,179.0"/></polygon></clipPath></defs><g><animateTransform attributeName="transform" type="rotate" dur="10s" repeatCount="indefinite" values="0 100 100;0 100 100;-6 100 100;0 100 100;0 100 100;6 100 100;0 100 100;0 100 100;-6 100 100;0 100 100;0 100 100" keyTimes="0;.22;.26;.30;.46;.50;.54;.70;.74;.78;1" calcMode="spline" keySplines=".4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1"/><polygon points="46.0,130.0 133.7,51.0 150.2,74.6 160.5,101.5 164.0,130.0 160.5,158.5 150.2,185.4 133.7,209.0" fill="#000" opacity="0.4" filter="url(#mxBlur)"><animate attributeName="points" dur="10s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.22;.30;.46;.54;.70;.78;1" keySplines=".42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1" values="46.0,130.0 133.7,51.0 150.2,74.6 160.5,101.5 164.0,130.0 160.5,158.5 150.2,185.4 133.7,209.0;46.0,130.0 133.7,51.0 150.2,74.6 160.5,101.5 164.0,130.0 160.5,158.5 150.2,185.4 133.7,209.0;48.0,66.0 162.0,66.0 162.0,94.0 162.0,122.0 104.0,122.0 104.0,153.0 104.0,184.0 48.0,184.0;48.0,66.0 162.0,66.0 162.0,94.0 162.0,122.0 104.0,122.0 104.0,153.0 104.0,184.0 48.0,184.0;164.0,182.0 150.0,130.0 112.0,92.0 60.0,78.0 60.0,130.0 86.0,137.0 105.0,156.0 112.0,182.0;164.0,182.0 150.0,130.0 112.0,92.0 60.0,78.0 60.0,130.0 86.0,137.0 105.0,156.0 112.0,182.0;46.0,130.0 133.7,51.0 150.2,74.6 160.5,101.5 164.0,130.0 160.5,158.5 150.2,185.4 133.7,209.0;46.0,130.0 133.7,51.0 150.2,74.6 160.5,101.5 164.0,130.0 160.5,158.5 150.2,185.4 133.7,209.0"/></polygon><polygon points="41.0,109.5 128.7,30.5 145.2,54.1 155.5,81.0 159.0,109.5 155.5,138.0 145.2,164.9 128.7,188.5" fill="url(#mxSide)" opacity="0.99"><animate attributeName="points" dur="10s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.22;.30;.46;.54;.70;.78;1" keySplines=".42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1" values="41.0,109.5 128.7,30.5 145.2,54.1 155.5,81.0 159.0,109.5 155.5,138.0 145.2,164.9 128.7,188.5;41.0,109.5 128.7,30.5 145.2,54.1 155.5,81.0 159.0,109.5 155.5,138.0 145.2,164.9 128.7,188.5;45.5,41.5 159.5,41.5 159.5,69.5 159.5,97.5 101.5,97.5 101.5,128.5 101.5,159.5 45.5,159.5;45.5,41.5 159.5,41.5 159.5,69.5 159.5,97.5 101.5,97.5 101.5,128.5 101.5,159.5 45.5,159.5;159.0,161.5 145.0,109.5 107.0,71.5 55.0,57.5 55.0,109.5 81.0,116.5 100.0,135.5 107.0,161.5;159.0,161.5 145.0,109.5 107.0,71.5 55.0,57.5 55.0,109.5 81.0,116.5 100.0,135.5 107.0,161.5;41.0,109.5 128.7,30.5 145.2,54.1 155.5,81.0 159.0,109.5 155.5,138.0 145.2,164.9 128.7,188.5;41.0,109.5 128.7,30.5 145.2,54.1 155.5,81.0 159.0,109.5 155.5,138.0 145.2,164.9 128.7,188.5"/></polygon><polygon points="39.6,107.6 127.3,28.6 143.8,52.2 154.1,79.1 157.6,107.6 154.1,136.1 143.8,163.0 127.3,186.6" fill="url(#mxSide)" opacity="0.99"><animate attributeName="points" dur="10s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.22;.30;.46;.54;.70;.78;1" keySplines=".42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1" values="39.6,107.6 127.3,28.6 143.8,52.2 154.1,79.1 157.6,107.6 154.1,136.1 143.8,163.0 127.3,186.6;39.6,107.6 127.3,28.6 143.8,52.2 154.1,79.1 157.6,107.6 154.1,136.1 143.8,163.0 127.3,186.6;43.6,40.4 157.6,40.4 157.6,68.4 157.6,96.4 99.6,96.4 99.6,127.4 99.6,158.4 43.6,158.4;43.6,40.4 157.6,40.4 157.6,68.4 157.6,96.4 99.6,96.4 99.6,127.4 99.6,158.4 43.6,158.4;157.6,159.6 143.6,107.6 105.6,69.6 53.6,55.6 53.6,107.6 79.6,114.6 98.6,133.6 105.6,159.6;157.6,159.6 143.6,107.6 105.6,69.6 53.6,55.6 53.6,107.6 79.6,114.6 98.6,133.6 105.6,159.6;39.6,107.6 127.3,28.6 143.8,52.2 154.1,79.1 157.6,107.6 154.1,136.1 143.8,163.0 127.3,186.6;39.6,107.6 127.3,28.6 143.8,52.2 154.1,79.1 157.6,107.6 154.1,136.1 143.8,163.0 127.3,186.6"/></polygon><polygon points="38.2,105.7 125.9,26.7 142.4,50.3 152.7,77.2 156.2,105.7 152.7,134.2 142.4,161.1 125.9,184.7" fill="url(#mxSide)" opacity="0.99"><animate attributeName="points" dur="10s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.22;.30;.46;.54;.70;.78;1" keySplines=".42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1" values="38.2,105.7 125.9,26.7 142.4,50.3 152.7,77.2 156.2,105.7 152.7,134.2 142.4,161.1 125.9,184.7;38.2,105.7 125.9,26.7 142.4,50.3 152.7,77.2 156.2,105.7 152.7,134.2 142.4,161.1 125.9,184.7;41.7,39.3 155.7,39.3 155.7,67.3 155.7,95.3 97.7,95.3 97.7,126.3 97.7,157.3 41.7,157.3;41.7,39.3 155.7,39.3 155.7,67.3 155.7,95.3 97.7,95.3 97.7,126.3 97.7,157.3 41.7,157.3;156.2,157.7 142.2,105.7 104.2,67.7 52.2,53.7 52.2,105.7 78.2,112.7 97.2,131.7 104.2,157.7;156.2,157.7 142.2,105.7 104.2,67.7 52.2,53.7 52.2,105.7 78.2,112.7 97.2,131.7 104.2,157.7;38.2,105.7 125.9,26.7 142.4,50.3 152.7,77.2 156.2,105.7 152.7,134.2 142.4,161.1 125.9,184.7;38.2,105.7 125.9,26.7 142.4,50.3 152.7,77.2 156.2,105.7 152.7,134.2 142.4,161.1 125.9,184.7"/></polygon><polygon points="36.8,103.8 124.5,24.8 141.0,48.4 151.3,75.3 154.8,103.8 151.3,132.3 141.0,159.2 124.5,182.8" fill="url(#mxSide)" opacity="0.99"><animate attributeName="points" dur="10s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.22;.30;.46;.54;.70;.78;1" keySplines=".42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1" values="36.8,103.8 124.5,24.8 141.0,48.4 151.3,75.3 154.8,103.8 151.3,132.3 141.0,159.2 124.5,182.8;36.8,103.8 124.5,24.8 141.0,48.4 151.3,75.3 154.8,103.8 151.3,132.3 141.0,159.2 124.5,182.8;39.8,38.2 153.8,38.2 153.8,66.2 153.8,94.2 95.8,94.2 95.8,125.2 95.8,156.2 39.8,156.2;39.8,38.2 153.8,38.2 153.8,66.2 153.8,94.2 95.8,94.2 95.8,125.2 95.8,156.2 39.8,156.2;154.8,155.8 140.8,103.8 102.8,65.8 50.8,51.8 50.8,103.8 76.8,110.8 95.8,129.8 102.8,155.8;154.8,155.8 140.8,103.8 102.8,65.8 50.8,51.8 50.8,103.8 76.8,110.8 95.8,129.8 102.8,155.8;36.8,103.8 124.5,24.8 141.0,48.4 151.3,75.3 154.8,103.8 151.3,132.3 141.0,159.2 124.5,182.8;36.8,103.8 124.5,24.8 141.0,48.4 151.3,75.3 154.8,103.8 151.3,132.3 141.0,159.2 124.5,182.8"/></polygon><polygon points="35.4,101.9 123.1,22.9 139.6,46.5 149.9,73.4 153.4,101.9 149.9,130.4 139.6,157.3 123.1,180.9" fill="url(#mxSide)" opacity="0.99"><animate attributeName="points" dur="10s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.22;.30;.46;.54;.70;.78;1" keySplines=".42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1" values="35.4,101.9 123.1,22.9 139.6,46.5 149.9,73.4 153.4,101.9 149.9,130.4 139.6,157.3 123.1,180.9;35.4,101.9 123.1,22.9 139.6,46.5 149.9,73.4 153.4,101.9 149.9,130.4 139.6,157.3 123.1,180.9;37.9,37.1 151.9,37.1 151.9,65.1 151.9,93.1 93.9,93.1 93.9,124.1 93.9,155.1 37.9,155.1;37.9,37.1 151.9,37.1 151.9,65.1 151.9,93.1 93.9,93.1 93.9,124.1 93.9,155.1 37.9,155.1;153.4,153.9 139.4,101.9 101.4,63.9 49.4,49.9 49.4,101.9 75.4,108.9 94.4,127.9 101.4,153.9;153.4,153.9 139.4,101.9 101.4,63.9 49.4,49.9 49.4,101.9 75.4,108.9 94.4,127.9 101.4,153.9;35.4,101.9 123.1,22.9 139.6,46.5 149.9,73.4 153.4,101.9 149.9,130.4 139.6,157.3 123.1,180.9;35.4,101.9 123.1,22.9 139.6,46.5 149.9,73.4 153.4,101.9 149.9,130.4 139.6,157.3 123.1,180.9"/></polygon><polygon points="36.5,103.5 124.2,24.5 140.7,48.1 151.0,75.0 154.5,103.5 151.0,132.0 140.7,158.9 124.2,182.5" fill="#3d1e02" opacity="0.5" filter="url(#mxAo)"><animate attributeName="points" dur="10s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.22;.30;.46;.54;.70;.78;1" keySplines=".42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1" values="36.5,103.5 124.2,24.5 140.7,48.1 151.0,75.0 154.5,103.5 151.0,132.0 140.7,158.9 124.2,182.5;36.5,103.5 124.2,24.5 140.7,48.1 151.0,75.0 154.5,103.5 151.0,132.0 140.7,158.9 124.2,182.5;38.5,39.5 152.5,39.5 152.5,67.5 152.5,95.5 94.5,95.5 94.5,126.5 94.5,157.5 38.5,157.5;38.5,39.5 152.5,39.5 152.5,67.5 152.5,95.5 94.5,95.5 94.5,126.5 94.5,157.5 38.5,157.5;154.5,155.5 140.5,103.5 102.5,65.5 50.5,51.5 50.5,103.5 76.5,110.5 95.5,129.5 102.5,155.5;154.5,155.5 140.5,103.5 102.5,65.5 50.5,51.5 50.5,103.5 76.5,110.5 95.5,129.5 102.5,155.5;36.5,103.5 124.2,24.5 140.7,48.1 151.0,75.0 154.5,103.5 151.0,132.0 140.7,158.9 124.2,182.5;36.5,103.5 124.2,24.5 140.7,48.1 151.0,75.0 154.5,103.5 151.0,132.0 140.7,158.9 124.2,182.5"/></polygon><polygon points="34.0,100.0 121.7,21.0 138.2,44.6 148.5,71.5 152.0,100.0 148.5,128.5 138.2,155.4 121.7,179.0" fill="url(#mxFace)" stroke="url(#mxBevel)" stroke-width="2.6" stroke-linejoin="round"><animate attributeName="points" dur="10s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.22;.30;.46;.54;.70;.78;1" keySplines=".42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1" values="34.0,100.0 121.7,21.0 138.2,44.6 148.5,71.5 152.0,100.0 148.5,128.5 138.2,155.4 121.7,179.0;34.0,100.0 121.7,21.0 138.2,44.6 148.5,71.5 152.0,100.0 148.5,128.5 138.2,155.4 121.7,179.0;36.0,36.0 150.0,36.0 150.0,64.0 150.0,92.0 92.0,92.0 92.0,123.0 92.0,154.0 36.0,154.0;36.0,36.0 150.0,36.0 150.0,64.0 150.0,92.0 92.0,92.0 92.0,123.0 92.0,154.0 36.0,154.0;152.0,152.0 138.0,100.0 100.0,62.0 48.0,48.0 48.0,100.0 74.0,107.0 93.0,126.0 100.0,152.0;152.0,152.0 138.0,100.0 100.0,62.0 48.0,48.0 48.0,100.0 74.0,107.0 93.0,126.0 100.0,152.0;34.0,100.0 121.7,21.0 138.2,44.6 148.5,71.5 152.0,100.0 148.5,128.5 138.2,155.4 121.7,179.0;34.0,100.0 121.7,21.0 138.2,44.6 148.5,71.5 152.0,100.0 148.5,128.5 138.2,155.4 121.7,179.0"/></polygon><g clip-path="url(#mxClip)"><g opacity=".5"><polygon points="32.7,98.3 120.4,19.3 136.9,42.9 147.2,69.8 150.7,98.3 147.2,126.8 136.9,153.7 120.4,177.3" fill="none" stroke="#fffbe6" stroke-width="1.5" stroke-linejoin="round"><animate attributeName="points" dur="10s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.22;.30;.46;.54;.70;.78;1" keySplines=".42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1" values="32.7,98.3 120.4,19.3 136.9,42.9 147.2,69.8 150.7,98.3 147.2,126.8 136.9,153.7 120.4,177.3;32.7,98.3 120.4,19.3 136.9,42.9 147.2,69.8 150.7,98.3 147.2,126.8 136.9,153.7 120.4,177.3;34.7,34.3 148.7,34.3 148.7,62.3 148.7,90.3 90.7,90.3 90.7,121.3 90.7,152.3 34.7,152.3;34.7,34.3 148.7,34.3 148.7,62.3 148.7,90.3 90.7,90.3 90.7,121.3 90.7,152.3 34.7,152.3;150.7,150.3 136.7,98.3 98.7,60.3 46.7,46.3 46.7,98.3 72.7,105.3 91.7,124.3 98.7,150.3;150.7,150.3 136.7,98.3 98.7,60.3 46.7,46.3 46.7,98.3 72.7,105.3 91.7,124.3 98.7,150.3;32.7,98.3 120.4,19.3 136.9,42.9 147.2,69.8 150.7,98.3 147.2,126.8 136.9,153.7 120.4,177.3;32.7,98.3 120.4,19.3 136.9,42.9 147.2,69.8 150.7,98.3 147.2,126.8 136.9,153.7 120.4,177.3"/></polygon></g></g><g clip-path="url(#mxClip)" opacity=".8"><rect x="-100" y="0" width="76" height="200" fill="url(#mxSheen)" transform="rotate(20 100 100)"><animateTransform attributeName="transform" type="translate" dur="10s" repeatCount="indefinite" values="0 0;0 0;330 0;330 0" keyTimes="0;.52;.76;1"/></rect></g><g class="mxdim" opacity="0"><animate attributeName="opacity" dur="10s" repeatCount="indefinite" values="0;0;0;0;0;0;1;0" keyTimes="0;.22;.30;.46;.54;.70;.78;1"/><path d="M34 194 L152 194" stroke="#63d982" stroke-width="3.2" stroke-linecap="round"/><path d="M34 188 v12 M152 188 v12" stroke="#63d982" stroke-width="3.2" stroke-linecap="round"/><path d="M34 100 L34 194" stroke="#63d982" stroke-width="1.5" stroke-dasharray="4 5" opacity=".75"/></g></g>';
   var reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   function staticize(s) { return s.replace(/<animate[A-Za-z]*[^>]*\/>/g, ''); }
@@ -5151,7 +5312,7 @@ drawEccDiag = function () {
   var FB = 'https://www.facebook.com/share/1U4yKNWrGT/';
   var TG = 'https://t.me/SanTo0oX';
 
-  var NEWTITLE = 'الجديد في الإصدار ' + ((window.__MORPH && window.__MORPH.versionLabel) || '١٫٢');
+  var NEWTITLE = 'الجديد في الإصدار ' + ((window.__MORPH && window.__MORPH.versionLabel) || '١٫٣');
 
   function sheet(id, title, bodyHtml) {
     var old = document.getElementById(id);
@@ -5177,16 +5338,14 @@ drawEccDiag = function () {
   }
 
   var WHATS_NEW = '<ul>'
-    + '<li><b>الإصدار ١٫٢</b></li>'
-    + '<li>أضفنا قسم أثاث حديد: كرسي كابولي، وترابيزة X زجاج، وطقم ترابيزات متداخلة، وتربيعة (عربة) في مجموعة عربيات ومعدات.</li>'
-    + '<li>أضفنا في الكرسي: مقاسات الجلوس والظهر والقاعدة والماسورة، وميل الظهر وميل القايمة وارتفاع الكور، واختيار كرسي أو بنش مقعدين.</li>'
-    + '<li>أضفنا قائمة قص لكل قطعة أثاث: الطول والزاوية والعدد، مع مقاس الألواح والزجاج وترتيب اللحام.</li>'
-    + '<li>أضفنا رسمة مقطع جانبي ومنظر أمامي لكل قطعة أثاث بأبعادها.</li>'
-    + '<li>أضفنا قسم شبابيك: ١٢ تصميم شباك، كل تصميم بشاشته وخاناته ورسمته وقائمة قصه.</li>'
-    + '<li>أضفنا في الشباك: مقاس الفتحة وخلوص الحيطة وقطاع الحلق والدرفة والقضيب، والمسافة بين القضبان، والشراعة والعتبة، ونوع الفتح.</li>'
-    + '<li>أضفنا مكتبة أشكال الورشة: الأبواب والشبابيك وأثاث حديد في شاشة واحدة بثلاثة أقسام.</li>'
-    + '<li>عدلنا الفهرس والبحث عشان يشملوا الشبابيك وأثاث حديد.</li>'
-    + '<li>عدلنا الإصدار ل١٫٢ وغيرنا نسخة الكاش عشان التحديث يوصل للموبايل.</li>'
+    + '<li><b>الإصدار ١٫٣</b></li>'
+    + '<li>عدلنا الرئيسية: بقت ٨ تقسيمات، كل تقسيم باسمه وعدد شاشاته وصورة مصغرة من أشكاله.</li>'
+    + '<li>أضفنا شاشة لكل تقسيم بتجمع أشكاله في مكان واحد: فرد الصاج والأشكال، الأوزان، قص وزوايا، سلالم، أبواب، شبابيك، أثاث حديد، عربيات ومعدات.</li>'
+    + '<li>عدلنا البحث في الرئيسية: بيدوّر في كل التقسيمات وبيعرض النتايج في نفس المكان.</li>'
+    + '<li>أضفنا الفهرس الكامل في آخر الرئيسية.</li>'
+    + '<li>عدلنا رسومات الأبواب والشبابيك وأثاث حديد ووزن الحديد: ألوان ثابتة بتبان على كل الثيمات (الأزرق والأسود والفاتح والمخصص) ومش بتتغير مع لون الشاشة.</li>'
+    + '<li>عدلنا مربع الوزن (كيلو) في شاشة أدوات المعلم عشان يبان على الثيم الغامق.</li>'
+    + '<li>عدلنا الإصدار ل١٫٣ وغيرنا نسخة الكاش عشان التحديث يوصل للموبايل.</li>'
     + '</ul>';
 
   var PHOTO = 'data:image/webp;base64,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';
@@ -5656,7 +5815,7 @@ window.__TEACHING = {"frustum":{"line":"فرد مسلوب مركزي من قطر
     chk(document.querySelectorAll('#v-home .tile[data-go="drlib"]').length === 1, 'library home tile missing');
     chk(document.querySelectorAll('#v-home .tile[data-go="sts"]').length === 1, 'stair home tile missing');
     // version
-    chk(document.getElementById('verChip') && document.getElementById('verChip').textContent.indexOf('١٫٢') >= 0, 'version chip not 1.2');
+    chk(document.getElementById('verChip') && document.getElementById('verChip').textContent.indexOf('١٫٣') >= 0, 'version chip not 1.3');
     var d = document.createElement('div'); d.id = 'selftest'; d.style.display = 'none';
     d.textContent = 'SELFTEST ' + JSON.stringify(R);
     document.body.appendChild(d);
@@ -5794,9 +5953,63 @@ window.__TEACHING = {"frustum":{"line":"فرد مسلوب مركزي من قطر
     ['fch', 'fxt', 'fns', 'ftr', 'w1', 'w12'].forEach(function (id) {
       chk((window.CATALOG || []).some(function (r) { return r[3] === id && r[2] === 'b'; }), 'catalog row ' + id);
     });
+    // tile art: fixed colours only, every shape stroked, nothing filled in
+    function artOK(sv, tag) {
+      chk(!!sv, 'no svg ' + tag);
+      if (!sv) return;
+      chk(sv.outerHTML.indexOf('var(--') < 0, 'theme var in art ' + tag);
+      Array.prototype.forEach.call(sv.querySelectorAll('*'), function (el) {
+        var cs = getComputedStyle(el);
+        chk(!!cs.stroke && cs.stroke !== 'none', 'no stroke in art ' + tag + ' ' + el.tagName);
+        chk(cs.fill === 'none', 'filled shape in art ' + tag + ' ' + el.tagName);
+      });
+    }
+    Array.prototype.forEach.call(lib.querySelectorAll('.drgrid .tile'), function (t, i) {
+      artOK(t.querySelector('svg'), 'lib#' + i);
+    });
+    ['drlib', 'w1', 'w6', 'w12', 'fch', 'fxt', 'fns', 'ftr'].forEach(function (id) {
+      var t = document.querySelector('#v-home .tile[data-go="' + id + '"]');
+      chk(!!t, 'home tile ' + id);
+      if (t) artOK(t.querySelector('svg'), 'home ' + id);
+    });
+    // no home tile may draw line art in a theme colour
+    Array.prototype.forEach.call(document.querySelectorAll('#v-home .grid .tile svg'), function (sv, i) {
+      var h = sv.outerHTML;
+      if (h.indexOf('url(#g') < 0) chk(h.indexOf('var(--') < 0, 'theme colour on line-art tile #' + i);
+    });
+    // v1.3: التقسيمات الثمانية
+    if (window.__HOME13) {
+      var HS = window.__HOME13.sections;
+      chk(HS.length === 8, 'sections: ' + HS.length);
+      var tot = 0;
+      HS.forEach(function (s) { chk(s.count > 0, 'empty section: ' + s.id); tot += s.count; });
+      chk(tot === window.__HOME13.total, 'section total mismatch');
+      chk(tot === 82, 'section tiles total: ' + tot);
+      HS.forEach(function (s) {
+        chk(VIEWS.indexOf(s.id) >= 0, 'section view missing: ' + s.id);
+        chk(document.getElementById('v-' + s.id) !== null, 'section element: ' + s.id);
+      });
+      var seen = {};
+      HS.forEach(function (s) {
+        Array.prototype.forEach.call(document.querySelectorAll('#v-' + s.id + ' .tile'), function (t) {
+          var k = t.getAttribute('data-go'); seen[k] = (seen[k] || 0) + 1;
+        });
+      });
+      Object.keys(seen).forEach(function (k) { chk(seen[k] === 1, 'tile in two sections: ' + k + ' x' + seen[k]); });
+      chk(document.querySelectorAll('#v-home .sect').length === 8, 'home cards: ' + document.querySelectorAll('#v-home .sect').length);
+      chk(document.querySelectorAll('#v-home .idxrow').length === 1, 'index row missing');
+      // كل شاشة في التقسيمات لازم تفتح شاشتها الحقيقية
+      HS.forEach(function (s) {
+        Array.prototype.forEach.call(document.querySelectorAll('#v-' + s.id + ' .tile'), function (t) {
+          var id = t.getAttribute('data-go');
+          chk(VIEWS.indexOf(id) >= 0 || id === 'cone', 'section tile has no view: ' + id);
+          chk(titles[id] && t.textContent.trim().length > 0, 'section tile label: ' + id);
+        });
+      });
+    }
     // version
     var vc = document.getElementById('verChip');
-    chk(vc && vc.textContent.indexOf('١٫٢') >= 0, 'version chip not 1.2');
+    chk(vc && vc.textContent.indexOf('١٫٣') >= 0, 'version chip not 1.3');
     var d = document.getElementById('selftest');
     if (d) {
       var prev = {};
@@ -5938,7 +6151,7 @@ window.__TEACHING = {"frustum":{"line":"فرد مسلوب مركزي من قطر
     + '@media (prefers-reduced-motion: reduce){.introCard{animation:none}.introWrap{transition:none}}';
   document.head.appendChild(st);
 
-  var SKIP = { home: 1, tools: 1, look: 1, settings: 1, ix: 1 };
+  var SKIP = { home: 1, tools: 1, look: 1, settings: 1, ix: 1, s1: 1, s2: 1, s3: 1, s4: 1, s5: 1, s6: 1, s7: 1, s8: 1 };
   var _showI = show;
   show = function (v) {
     _showI(v);
@@ -6049,7 +6262,7 @@ window.__TEACHING = {"frustum":{"line":"فرد مسلوب مركزي من قطر
 
   var ver = document.getElementById('stVer');
   if (window.__MORPH && window.__MORPH.versionLabel) ver.textContent = window.__MORPH.versionLabel;
-  else ver.textContent = '١٫٢';
+  else ver.textContent = '١٫٣';
 
   document.getElementById('stLook').onclick = function () {
     if (window.show) window.show('look');

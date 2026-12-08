@@ -1,5 +1,5 @@
 // غيّر رقم النسخة ده مع كل تحديث عشان الموبايل يستبدل النسخة القديمة
-const VERSION = 'v1.2-2026-12-07';
+const VERSION = 'v1.3-2026-12-08';
 const CACHE = 'hesabat-elmoallem-' + VERSION;
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-180.png', './icon-maskable-512.png'];
 
