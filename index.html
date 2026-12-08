@@ -2740,6 +2740,14 @@ var CATALOG = [
 ['أثاث حديد', 'ترابيزة X زجاج', 'b', 'fxt'],
 ['أثاث حديد', 'طقم ترابيزات متداخلة', 'b', 'fns'],
 ['أثاث حديد', 'عربيات ومعدات — تربية', 'b', 'ftr'],
+['كريتال (أبواب وشبابيك وسور)', 'باب درفة — عيون', 'b', 'dr13'],
+['كريتال (أبواب وشبابيك وسور)', 'باب درفتين — عيون', 'b', 'dr17'],
+['كريتال (أبواب وشبابيك وسور)', 'باب درفة — شبكة', 'b', 'dr14'],
+['كريتال (أبواب وشبابيك وسور)', 'باب درفتين — شبكة', 'b', 'dr18'],
+['كريتال (أبواب وشبابيك وسور)', 'باب درفة — قضبان مائلة', 'b', 'dr15'],
+['كريتال (أبواب وشبابيك وسور)', 'باب درفتين — قضبان مائلة', 'b', 'dr19'],
+['كريتال (أبواب وشبابيك وسور)', 'باب درفة — لوحة مزدوجة', 'b', 'dr16'],
+['كريتال (أبواب وشبابيك وسور)', 'باب درفتين — لوحة مزدوجة', 'b', 'dr20'],
 ['أسطوانات وماسورات', 'أسطوانة / ماسورة مفرودة', 'b', 'cy'],
 ['أسطوانات وماسورات', 'قطع مائل لماسورة بزاوية واحدة', 'b', 'cut'],
 ['أسطوانات وماسورات', 'ماسورة بقطعين مائلين (دائرة لدائرة بزاوية)', 'b', 'tc'],
@@ -3194,6 +3202,57 @@ var CRIT = (function () {
         e.rows.push({ g: 'القضبان', name: 'قضيب مائل', prof: o.bp, len: parseFloat(key), qty: groups[key] * n, cut: 'قطع مائل ' + r1(e.lat.ang) + '° على الأفقي' });
       });
       e.notes.push('القطع الصغيرة اللي أقل من ٢٠ مم اتشالت.');
+    } else if (pat === 'spear') {
+      var bS = barLayout(iw); e.bars = bS;
+      var sh = o.spearH;
+      if (!(bS.gap > 0)) { e.err = 'عدد القضبان كبير على عرض الدرفة.'; return e; }
+      if (!(sh > 50) || !(sh < ih - 50)) { e.err = 'ارتفاع العين لازم يكون أكبر من ٥٠ وأصغر من ارتفاع الدرفة.'; return e; }
+      e.barX = []; for (i = 0; i < bS.N; i++) e.barX.push(bS.gap + bs / 2 + i * bS.pitch);
+      e.spear = { H: sh, barsH: ih - sh };
+      e.rows.push({ g: 'القضبان', name: 'قضيب تحت العين', prof: o.bp, len: ih - sh, qty: bS.N * n, cut: cut90 });
+      e.rows.push({ g: 'الزخرفة', name: 'عين (طرف مدبب من نفس القضيب)', prof: o.bp, len: sh, qty: bS.N * n, cut: 'قص ولحام طرف مدبب' });
+    } else if (pat === 'grid') {
+      var bG = barLayout(iw); e.bars = bG;
+      if (!(bG.gap > 0)) { e.err = 'عدد القضبان كبير على عرض الدرفة.'; return e; }
+      var hg = o.hgap;
+      if (!(hg > 0)) { e.err = 'اكتب المسافة بين القضبان الأفقية.'; return e; }
+      var M = Math.max(1, Math.round((ih - hg) / (hg + bs)));
+      var hgap2 = (ih - M * bs) / (M + 1);
+      if (!(hgap2 > 0)) { e.err = 'المسافة بين القضبان الأفقية كبيرة على ارتفاع الدرفة. صغّرها.'; return e; }
+      e.barX = []; for (i = 0; i < bG.N; i++) e.barX.push(bG.gap + bs / 2 + i * bG.pitch);
+      e.grid = { M: M, hy: [] };
+      for (i = 0; i < M; i++) e.grid.hy.push(hgap2 + bs / 2 + i * (hgap2 + bs));
+      e.rows.push({ g: 'القضبان', name: 'قضيب رأسي', prof: o.bp, len: ih, qty: bG.N * n, cut: cut90 });
+      e.rows.push({ g: 'القضبان', name: 'قضيب أفقي', prof: o.bp, len: iw, qty: M * n, cut: cut90 });
+      e.notes.push('القضبان الأفقية بتتقص بعرض الدرفة الصافي ' + r1(iw) + ' مم، والرأسية بارتفاع ' + r1(ih) + ' مم.');
+    } else if (pat === 'diag') {
+      var WDd = o.latW, HDd = o.latH, md = HDd / WDd;
+      if (!(WDd > 0) || !(HDd > 0)) { e.err = 'اكتب مسافة القضبان المائلة.'; return e; }
+      var Kd = Math.ceil((iw + ih / md) / WDd) + 1, groupsD = {}, cntD = 0, ratioD = Math.sqrt(1 + 1 / (md * md));
+      for (k = -Kd; k <= Kd; k++) {
+        var cd = iw / 2 + k * WDd;
+        var yad = ih / 2 - cd * md, ybd = ih / 2 + (iw - cd) * md;
+        var ylod = Math.max(0, Math.min(yad, ybd)), yhid = Math.min(ih, Math.max(yad, ybd));
+        var Ld = (yhid - ylod) * ratioD;
+        if (yhid > ylod && Ld >= 20) { var keyD = r1(Ld).toFixed(1); groupsD[keyD] = (groupsD[keyD] || 0) + 1; cntD++; }
+      }
+      if (!cntD) { e.err = 'المسافة بين القضبان المائلة كبيرة على مقاس الدرفة. صغّرها.'; return e; }
+      e.diag = { count: cntD, ang: Math.atan(md) * 180 / PI };
+      Object.keys(groupsD).sort(function (p2, q2) { return q2 - p2; }).forEach(function (key) {
+        e.rows.push({ g: 'القضبان', name: 'قضيب مائل', prof: o.bp, len: parseFloat(key), qty: groupsD[key] * n, cut: 'قطع مائل ' + r1(e.diag.ang) + '° على الأفقي' });
+      });
+      e.notes.push('القضبان المائلة اتجاه واحد. القطع الأقصر من ٢٠ مم اتشالت.');
+    } else if (pat === 'dpanel') {
+      var PH2 = o.panH, PW2 = (iw - bs) / 2;
+      if (!(PW2 > 2 * bs)) { e.err = 'الدرفة ضيقة على لوحتين وعمود وسط. وسّع الباب أو خفّف القطاع.'; return e; }
+      if (!(PH2 > 2 * bs) || !(PH2 < ih)) { e.err = 'ارتفاع اللوحة مش داخل في الدرفة. عدّله.'; return e; }
+      e.dpanel = { PW: PW2, PH: PH2 };
+      e.rows.push({ g: 'الدرفة', name: 'عمود وسط بين اللوحتين', prof: o.bp, len: ih, qty: n, cut: cut90 });
+      e.rows.push({ g: 'الزخرفة', name: 'إطار اللوحة (أفقي)', prof: o.bp, len: PW2, qty: 4 * n, cut: cut90 });
+      e.rows.push({ g: 'الزخرفة', name: 'إطار اللوحة (رأسي)', prof: o.bp, len: PH2 - 2 * bs, qty: 4 * n, cut: cut90 });
+      var roomP = Math.min(PW2, PH2) - 2 * bs;
+      if (roomP >= 2 * o.sd) e.rows.push({ g: 'الزخرفة', name: 'سكرول جوه كل لوحة (طول الحديد)', prof: o.bp, len: scrollLen(o.sd), qty: 4 * n, cut: 'تقريبي، يتلف باليد', approx: true });
+      else e.warn.push('اللوحة ضيقة على السكرول، السكرول اتشال من القائمة.');
     } else if (pat === 'scroll') {
       var Pc = Math.floor(iw / (2 * o.sd)), R = Math.floor(ih / o.sd);
       if (Pc < 1 || R < 1) { e.err = 'قطر السكرول كبير على الدرفة.'; return e; }
@@ -3364,6 +3423,27 @@ if (typeof module !== 'undefined') module.exports = CRIT;
         o += '<path d="' + spiralPath(cx2 - 3.6, cy2, 3.6, 1) + spiralPath(cx2 + 3.6, cy2, 3.6, -1) + '" stroke-width="1"/>';
       }
       o += '<path d="M' + (ix + iw / 2).toFixed(2) + ' ' + iy + 'V' + (iy + ih) + '" stroke-width="1"/>';
+    } else if (pat === 'spear') {
+      var NS = Math.max(3, Math.round(iw / 7)), sy = iy + ih * .72;
+      for (i = 1; i <= NS; i++) {
+        var sx = ix + iw * i / (NS + 1);
+        o += '<path d="M' + sx.toFixed(2) + ' ' + sy.toFixed(2) + 'V' + (iy + ih) + '" stroke-width="1.2"/>';
+        o += '<path d="M' + (sx - 3).toFixed(2) + ' ' + sy.toFixed(2) + 'L' + sx.toFixed(2) + ' ' + iy + 'L' + (sx + 3).toFixed(2) + ' ' + sy.toFixed(2) + '" stroke-width="1"/>';
+      }
+    } else if (pat === 'grid') {
+      var NG = Math.max(3, Math.round(iw / 7)), NGh = Math.max(3, Math.round(ih / 7));
+      for (i = 1; i <= NG; i++) { k = ix + iw * i / (NG + 1); o += '<path d="M' + k.toFixed(2) + ' ' + iy + 'V' + (iy + ih) + '" stroke-width="1"/>'; }
+      for (i = 1; i <= NGh; i++) { k = iy + ih * i / (NGh + 1); o += '<path d="M' + ix + ' ' + k.toFixed(2) + 'H' + (ix + iw) + '" stroke-width="1"/>'; }
+    } else if (pat === 'diag') {
+      var ppD = Math.max(10, iw / 2.4), cidD = 'dc' + (++CID);
+      o += '<clipPath id="' + cidD + '"><rect x="' + ix + '" y="' + iy + '" width="' + iw + '" height="' + ih + '"/></clipPath><g clip-path="url(#' + cidD + ')" stroke-width="1">';
+      for (k = -ih; k < iw + ih; k += ppD) o += '<path d="M' + (ix + k).toFixed(2) + ' ' + (iy + ih) + 'L' + (ix + k + ih).toFixed(2) + ' ' + iy + '"/>';
+      o += '</g>';
+    } else if (pat === 'dpanel') {
+      var PWt = (iw - 4) / 2, PHt = ih * .7, pyt = iy + (ih - PHt) / 2;
+      o += '<path d="M' + (ix + PWt).toFixed(2) + ' ' + iy + 'V' + (iy + ih) + '" stroke-width="2"/>';
+      o += '<rect x="' + ix.toFixed(2) + '" y="' + pyt.toFixed(2) + '" width="' + PWt.toFixed(2) + '" height="' + PHt.toFixed(2) + '" stroke-width="1.6"/>';
+      o += '<rect x="' + (ix + PWt + 4).toFixed(2) + '" y="' + pyt.toFixed(2) + '" width="' + PWt.toFixed(2) + '" height="' + PHt.toFixed(2) + '" stroke-width="1.6"/>';
     }
     return o;
   }
@@ -3377,18 +3457,22 @@ if (typeof module !== 'undefined') module.exports = CRIT;
 
   // ---------- the 12 designs ----------
   var PAT = [
-    { key: 'bars', name: 'قضبان', tag: 'قضبان' },
-    { key: 'bars_mid', name: 'قضبان ووسّاطة', tag: 'قضبان' },
-    { key: 'topscroll', name: 'قضبان وسكرول أعلى', tag: 'سكرول' },
-    { key: 'panel', name: 'لوحة في النص', tag: 'لوحة' },
-    { key: 'lattice', name: 'معينات', tag: 'معينات' },
-    { key: 'scroll', name: 'سكرول كامل', tag: 'سكرول' }
+    { key: 'bars', name: 'قضبان', tag: 'قضبان', i1: 1, i2: 7 },
+    { key: 'bars_mid', name: 'قضبان ووسّاطة', tag: 'قضبان', i1: 2, i2: 8 },
+    { key: 'topscroll', name: 'قضبان وسكرول أعلى', tag: 'سكرول', i1: 3, i2: 9 },
+    { key: 'panel', name: 'لوحة في النص', tag: 'لوحة', i1: 4, i2: 10 },
+    { key: 'lattice', name: 'معينات', tag: 'معينات', i1: 5, i2: 11 },
+    { key: 'scroll', name: 'سكرول كامل', tag: 'سكرول', i1: 6, i2: 12 },
+    { key: 'spear', name: 'عيون', tag: 'زخرفة', i1: 13, i2: 17 },
+    { key: 'grid', name: 'شبكة', tag: 'شبكة', i1: 14, i2: 18 },
+    { key: 'diag', name: 'قضبان مائلة', tag: 'قضبان', i1: 15, i2: 19 },
+    { key: 'dpanel', name: 'لوحة مزدوجة', tag: 'لوحة', i1: 16, i2: 20 }
   ];
   var DESIGNS = [];
   [1, 2].forEach(function (n) {
     PAT.forEach(function (pt, j) {
       DESIGNS.push({
-        id: 'dr' + ((n === 1 ? 1 : 7) + j), n: n, pat: pt.key, tag: pt.tag,
+        id: 'dr' + (n === 1 ? pt.i1 : pt.i2), n: n, pat: pt.key, tag: pt.tag,
         title: 'باب ' + (n === 1 ? 'درفة' : 'درفتين') + ' — ' + pt.name,
         short: (n === 1 ? 'درفة' : 'درفتين') + ' ' + pt.name
       });
@@ -3413,7 +3497,11 @@ if (typeof module !== 'undefined') module.exports = CRIT;
     topscroll: [F('bandH', 'ارتفاع شريط السكرول من أعلى الدرفة (مم)', 300), F('sd', 'قطر السكرول (مم)', 100)],
     panel: [F('panW', 'عرض اللوحة (مم)', 300), F('panH', 'ارتفاع اللوحة (مم)', 1000), F('sd', 'قطر السكرول (مم)', 100)],
     lattice: [F('latW', 'عرض المعين (مم)', 200), F('latH', 'ارتفاع المعين (مم)', 400)],
-    scroll: [F('sd', 'قطر السكرول (مم)', 100)]
+    scroll: [F('sd', 'قطر السكرول (مم)', 100)],
+    spear: [F('spearH', 'ارتفاع العين (مم)', 250)],
+    grid: [F('hgap', 'المسافة بين القضبان الأفقية (مم)', 200)],
+    diag: [F('latW', 'المسافة الأفقية بين القضبان المائلة (مم)', 200), F('latH', 'المسافة الرأسية بينها (مم)', 200)],
+    dpanel: [F('panH', 'ارتفاع اللوحة (مم)', 900), F('sd', 'قطر السكرول (مم)', 100)]
   };
   var SEL = [
     { id: 'basis', label: 'المقاس اللي هتدخله', opts: [['out', 'المقاس الكلي للباب'], ['open', 'فتحة الحيطة']], val: 'out', full: true },
@@ -3486,6 +3574,33 @@ if (typeof module !== 'undefined') module.exports = CRIT;
           items.push({ t: 'p', pts: spiralPts(cx3 - o.sd * .5, cy3, o.sd * .38, 1), stroke: '#1b5d99', sw: 1.2 });
           items.push({ t: 'p', pts: spiralPts(cx3 + o.sd * .5, cy3, o.sd * .38, -1), stroke: '#1b5d99', sw: 1.2 });
         }
+      } else if (o.pat === 'spear') {
+        var shT = e.spear.H, yTop = ly + lw + shT;
+        for (k = 0; k < e.barX.length; k++) {
+          var bxs2 = lx + lw + e.barX[k];
+          items.push({ t: 'l', x1: bxs2, y1: yTop, x2: bxs2, y2: ly + e.Lh - lw, stroke: '#1b5d99', sw: 1.4 });
+          items.push({ t: 'p', pts: [[bxs2 - 6, yTop], [bxs2, ly + lw], [bxs2 + 6, yTop]], stroke: '#1b5d99', sw: 1.2 });
+        }
+      } else if (o.pat === 'grid') {
+        for (k = 0; k < e.barX.length; k++) items.push({ t: 'l', x1: lx + lw + e.barX[k], y1: ly + lw, x2: lx + lw + e.barX[k], y2: ly + e.Lh - lw, stroke: '#1b5d99', sw: 1.2 });
+        for (k = 0; k < e.grid.hy.length; k++) items.push({ t: 'l', x1: lx + lw, y1: ly + lw + e.grid.hy[k], x2: lx + e.Lw - lw, y2: ly + lw + e.grid.hy[k], stroke: '#1b5d99', sw: 1.2 });
+      } else if (o.pat === 'diag') {
+        var iwd3 = e.Lw - 2 * lw, ihd3 = e.Lh - 2 * lw, mD3 = o.latH / o.latW;
+        var KD3 = Math.ceil((iwd3 + ihd3 / mD3) / o.latW) + 1;
+        for (var q5 = -KD3; q5 <= KD3; q5++) {
+          var cq5 = iwd3 / 2 + q5 * o.latW;
+          var ya3 = ihd3 / 2 - cq5 * mD3, yb3 = ihd3 / 2 + (iwd3 - cq5) * mD3;
+          var ylo3 = Math.max(0, Math.min(ya3, yb3)), yhi3 = Math.min(ihd3, Math.max(ya3, yb3));
+          if (yhi3 - ylo3 < 2) continue;
+          var xa3 = cq5 + (ylo3 - ihd3 / 2) / mD3, xb3 = cq5 + (yhi3 - ihd3 / 2) / mD3;
+          items.push({ t: 'l', x1: lx + lw + xa3, y1: ly + lw + ylo3, x2: lx + lw + xb3, y2: ly + lw + yhi3, stroke: '#1b5d99', sw: 1.2 });
+        }
+      } else if (o.pat === 'dpanel') {
+        var PWq = e.dpanel.PW, PHq = e.dpanel.PH, pyq = ly + (e.Lh - PHq) / 2;
+        items.push({ t: 'p', pts: [[lx + lw + PWq, ly + lw], [lx + lw + PWq + o.bs, ly + lw], [lx + lw + PWq + o.bs, ly + e.Lh - lw], [lx + lw + PWq, ly + e.Lh - lw]], closed: true, fill: '#e8eef3', stroke: '#0a213a', sw: 1.6 });
+        [[lx + lw, PWq], [lx + lw + PWq + o.bs, PWq]].forEach(function (pp2) {
+          items.push({ t: 'p', pts: [[pp2[0], pyq], [pp2[0] + pp2[1], pyq], [pp2[0] + pp2[1], pyq + PHq], [pp2[0], pyq + PHq]], closed: true, fill: '#ffffff', stroke: '#0a213a', sw: 1.8 });
+        });
       }
       // hinges + lock marks
       var hRight = e.n > 1 && i > 0, hx = hRight ? lx + e.Lw : lx;
@@ -3525,7 +3640,8 @@ if (typeof module !== 'undefined') module.exports = CRIT;
       bm: gs(p, 'bm', 'gap'), bgap: gv(p, 'bgap', 100), bcnt: gv(p, 'bcnt', 7),
       midH: gv(p, 'midH', 1000), bandH: gv(p, 'bandH', 300), sd: gv(p, 'sd', 100),
       panW: gv(p, 'panW', 400), panH: gv(p, 'panH', 1000),
-      latW: gv(p, 'latW', 200), latH: gv(p, 'latH', 400)
+      latW: gv(p, 'latW', 200), latH: gv(p, 'latH', 400),
+      spearH: gv(p, 'spearH', 250), hgap: gv(p, 'hgap', 200)
     };
     o.fw = CRIT.profW(o.fp); o.lw = CRIT.profW(o.lp); o.bs = CRIT.profW(o.bp);
     if (!(o.fw > 0) || !(o.lw > 0) || !(o.bs > 0)) { U.bad(out, 'اكتب مقاس القطاع بالأرقام زي 40×40.'); return; }
@@ -4599,6 +4715,9 @@ if (typeof module !== 'undefined') module.exports = CRIT;
 // كل التقسيمات بتعرض نسخ من نفس البلاطات اللي في شبكة الرئيسية (الأصل بيفضل مكانه مخفي،
 // فالبحث والفهرس والفحص الداخلي بيلاقوه زي ما هو).
 (function () {
+  // أي وحدة جديدة تقدر تحدد القسم بتاعها: window.__SEC_ADD('s2', ['wh','wr'])
+  var SECADD = {};
+  window.__SEC_ADD = function (sid, ids) { (SECADD[sid] = SECADD[sid] || []).push.apply(SECADD[sid], ids); };
   setTimeout(function () {
     var home = document.getElementById('v-home');
     if (!home) return;
@@ -4632,6 +4751,7 @@ if (typeof module !== 'undefined') module.exports = CRIT;
     for (i = 1; i <= 12; i++) WINS.push('w' + i);
     var MOVED = { tools: 1, wt: 1, acut: 1, bn: 1, sts: 1, st: 1, wn: 1, ix: 1, drlib: 1 };
     WINS.concat(FUR, CART).forEach(function (id) { MOVED[id] = 1; });
+    Object.keys(SECADD).forEach(function (k) { SECADD[k].forEach(function (id) { MOVED[id] = 1; }); });
 
     var homeTiles = Array.prototype.slice.call(grid.querySelectorAll('.tile'));
     var byId = {};
@@ -4641,11 +4761,11 @@ if (typeof module !== 'undefined') module.exports = CRIT;
 
     var SEC = [
       { id: 's1', name: 'فرد الصاج والأشكال', sub: 'مسلوب، كوع، تي، مخروط، مربع لدائرة، دكت، كور وقباب', ids: shapes, src: 'home', cls: 'grid' },
-      { id: 's2', name: 'الأوزان', sub: 'وزن الحديد والصاج، ووزن الزاوية والمجرى والعارضة', ids: ['tools', 'wt'], src: 'home', cls: 'grid' },
+      { id: 's2', name: 'الأوزان', sub: 'وزن الحديد والصاج، ووزن الزاوية والمجرى والعارضة', ids: ['tools', 'wt'].concat(SECADD.s2 || []), src: 'home', cls: 'grid' },
       { id: 's3', name: 'قص وزوايا', sub: 'قص بزاوية، وثني الصاج والسيخ', ids: ['acut', 'bn'], src: 'home', cls: 'grid' },
       { id: 's4', name: 'سلالم', sub: 'سلم حديد مستقيم، سلم لولبي، سلم دوران بدرجات مروحية', ids: ['sts', 'st', 'wn'], src: 'home', cls: 'grid' },
       { id: 's5', name: 'أبواب', sub: 'درفة ودرفتين، قضبان وسكرول، لوحة ومعينات', ids: null, src: 'libDoors', cls: 'drgrid' },
-      { id: 's6', name: 'شبابيك', sub: 'قضبان، معينات، سكرول، لوحة، شراعة، سحاب', ids: WINS, src: 'libWin', cls: 'drgrid', isNew: 1 },
+      { id: 's6', name: 'شبابيك', sub: 'قضبان، معينات، سكرول، لوحة، شراعة، سحاب', ids: null, src: 'libWin', cls: 'drgrid', isNew: 1 },
       { id: 's7', name: 'أثاث حديد', sub: 'كرسي كابولي (ومنه بنش مقعدين)، ترابيزة X، طقم ترابيزات', ids: FUR, src: 'libFur', cls: 'drgrid', isNew: 1 },
       { id: 's8', name: 'عربيات ومعدات', sub: 'تربيعة (عربة) نقل ومعدات الورشة', ids: CART, src: 'libFur', cls: 'drgrid', isNew: 1 }
     ];
@@ -4754,6 +4874,247 @@ if (typeof module !== 'undefined') module.exports = CRIT;
       sections: made.map(function (s) { return { id: s.id, name: s.name, count: s.count }; }),
       shapes: shapes.length,
       total: made.reduce(function (a, s) { return a + s.count; }, 0)
+    };
+  }, 0);
+})();
+
+// ===== v1.5: أوزان القطاعات المفرغة والصاج =====
+// كل رقم هنا محسوب من مقاس المستخدم: المساحة × ٧٫٨٥ (كجم لكل متر لكل مم²) = وزن نظري.
+(function () {
+  var U = window.UI2;
+  if (!U) return;
+  var V = U.V, VS = U.VS;
+
+  function cell(l, v, u, hl) { return '<div' + (hl ? ' class="hl"' : '') + '><span>' + l + '</span><b>' + v + '</b>' + (u ? '<u>' + u + '</u>' : '') + '</div>'; }
+  function res(rows) { return '<div class="card"><h2>النتيجة</h2><div class="res">' + rows.map(function (c) { return cell(c[0], c[1], c[2] || '', c[3]); }).join('') + '</div></div>'; }
+  function card(t, b) { return '<div class="card"><h2>' + t + '</h2>' + b + '</div>'; }
+  var NOTE = 'الوزن ده نظري: مساحة القطاع × ٧٫٨٥ كجم. الكتالوج بيدي وزن اسمي، وبيفرق عنه شوية بسبب سماحية الدرفلة وأنصاف أقطار الأركان. لو محتاج الوزن الاسمي بالظبط، هاته من جدول المصنع.';
+
+  function mk(o) {
+    U.defView({
+      id: o.id, title: o.title, icon: o.icon, fields: o.fields, hint: o.hint, diag: o.diag,
+      calc: function (p, out) {
+        try {
+        var v = {}, i;
+        for (i = 0; i < o.fields.length; i++) v[o.fields[i].id] = V(p, o.fields[i].id);
+        var err = o.check(v);
+        if (err) { U.bad(out, err); return; }
+        var A = o.area(v), per = o.per(v), L = v.L;
+        var kgm = A * 7.85e-3;
+        var rows = [['مساحة القطاع', f1(A / 100), 'سم²'], ['وزن المتر', f2(kgm), 'كجم', true], ['الوزن الكلي', f2(kgm * L), 'كجم', true],
+          ['محيط القطاع', f1(per), 'مم'], ['سطح الدهان للمتر', f2(per / 1000), 'م²/م'], ['الأمتار في الطن', f1(1000 / kgm), 'م']];
+        if (o.extra) rows = rows.concat(o.extra(v, A, kgm));
+        var h = res(rows) + card('الطول اللي عندك', '<p class="note">الطول ' + f1(L) + ' متر. الوزن الكلي = وزن المتر × الطول. لو عندك عدد قطع، اضرب في العدد.</p>')
+          + card('ملاحظة', '<p class="note">' + NOTE + '</p>');
+        out.innerHTML = h;
+        out.scrollIntoView({ behavior: 'smooth' });
+        } catch (e) { U.bad(out, 'حصل خطأ في الحساب: ' + e.message); }
+      }
+    });
+    var t = U.DEF[o.id].tile;
+    if (t) document.querySelector('#v-home .grid').appendChild(t);
+  }
+
+  var L = { id: 'L', label: 'الطول (متر)', val: 6 };
+  var G = '#b8780a', S = ' stroke="' + G + '" stroke-width="2.2" fill="none" stroke-linejoin="round"';
+  var DG = ' stroke="#263238" stroke-width="2.5" fill="#cfd8dc"';
+
+  // 1) علبة مربعة
+  mk({
+    id: 'wh', title: 'وزن العلبة المربعة',
+    icon: '<rect x="14" y="14" width="52" height="52"' + S + '/><rect x="25" y="25" width="30" height="30"' + S + '/>',
+    diag: '<rect x="95" y="35" width="110" height="110"' + DG + '/><rect x="117" y="57" width="66" height="66"' + DG + '/>'
+      + '<text x="150" y="26" text-anchor="middle" font-size="14" font-weight="700" fill="#e8590c">a</text>'
+      + '<text x="248" y="95" text-anchor="middle" font-size="14" font-weight="700" fill="#e8590c">t</text>',
+    fields: [{ id: 'a', label: 'a: الضلع الخارجي (مم)', val: 50 }, { id: 't', label: 'سمك الجدار (مم)', val: 3 }, L],
+    hint: 'العلبة المربعة (SHS): نفس الضلع في الاتجاهين. المساحة = a² − (a−2t)².',
+    check: function (v) {
+      if (!(v.a > 0 && v.t > 0 && v.L > 0)) return 'راجع الأرقام.';
+      if (v.t * 2 >= v.a) return 'السمك كبير على الضلع: لازم السمك أقل من نصف الضلع.';
+      return '';
+    },
+    area: function (v) { return v.a * v.a - (v.a - 2 * v.t) * (v.a - 2 * v.t); },
+    per: function (v) { return 4 * v.a; },
+    extra: function (v) { return [['الضلع الداخلي', f1(v.a - 2 * v.t), 'مم']]; }
+  });
+
+  // 2) علبة مستطيلة
+  mk({
+    id: 'wr', title: 'وزن العلبة المستطيلة',
+    icon: '<rect x="8" y="20" width="64" height="40"' + S + '/><rect x="19" y="29" width="42" height="22"' + S + '/>',
+    diag: '<rect x="55" y="55" width="190" height="80"' + DG + '/><rect x="77" y="70" width="146" height="50"' + DG + '/>'
+      + '<text x="150" y="46" text-anchor="middle" font-size="14" font-weight="700" fill="#e8590c">a</text>'
+      + '<text x="258" y="100" text-anchor="middle" font-size="14" font-weight="700" fill="#e8590c">b</text>'
+      + '<text x="62" y="100" text-anchor="middle" font-size="13" font-weight="700" fill="#e8590c">t</text>',
+    fields: [{ id: 'a', label: 'a: العرض الخارجي (مم)', val: 80 }, { id: 'b', label: 'b: الارتفاع الخارجي (مم)', val: 40 }, { id: 't', label: 'سمك الجدار (مم)', val: 3 }, L],
+    hint: 'العلبة المستطيلة (RHS): المساحة = a×b − (a−2t)×(b−2t).',
+    check: function (v) {
+      if (!(v.a > 0 && v.b > 0 && v.t > 0 && v.L > 0)) return 'راجع الأرقام.';
+      if (v.t * 2 >= Math.min(v.a, v.b)) return 'السمك كبير على أصغر بعد: لازم أقل من نصفه.';
+      return '';
+    },
+    area: function (v) { return v.a * v.b - (v.a - 2 * v.t) * (v.b - 2 * v.t); },
+    per: function (v) { return 2 * (v.a + v.b); }
+  });
+
+  // 3) ماسورة
+  mk({
+    id: 'wp', title: 'وزن الماسورة',
+    icon: '<circle cx="40" cy="40" r="27"' + S + '/><circle cx="40" cy="40" r="18"' + S + '/>',
+    diag: '<circle cx="150" cy="95" r="62"' + DG + '/><circle cx="150" cy="95" r="40"' + DG + '/>'
+      + '<line x1="150" y1="95" x2="212" y2="95" stroke="#e8590c" stroke-width="1.8" stroke-dasharray="6 4"/>'
+      + '<text x="150" y="24" text-anchor="middle" font-size="14" font-weight="700" fill="#e8590c">D</text>'
+      + '<text x="196" y="88" text-anchor="middle" font-size="13" font-weight="700" fill="#e8590c">t</text>',
+    fields: [{ id: 'D', label: 'D: القطر الخارجي (مم)', val: 60 }, { id: 't', label: 'سمك الجدار (مم)', val: 3 }, L],
+    hint: 'الماسورة المدورة: المساحة = π × t × (D − t). نفس المعادلة للسيخ المفرغ.',
+    check: function (v) {
+      if (!(v.D > 0 && v.t > 0 && v.L > 0)) return 'راجع الأرقام.';
+      if (v.t * 2 >= v.D) return 'السمك كبير على القطر: لازم أقل من نصف القطر.';
+      return '';
+    },
+    area: function (v) { return Math.PI * v.t * (v.D - v.t); },
+    per: function (v) { return Math.PI * v.D; },
+    extra: function (v) { return [['القطر الداخلي', f1(v.D - 2 * v.t), 'مم'], ['مقطع التمرير (بوصة)', f2((v.D - 2 * v.t) / 25.4), 'بوصة']]; }
+  });
+
+  // 4) صاج
+  mk({
+    id: 'ws', title: 'وزن الصاج واللوح',
+    icon: '<path d="M10 52 L26 26 L70 26 L54 52 Z"' + S + '/><path d="M10 52 L10 58 L54 58 L70 32 L70 26"' + S + '/>',
+    diag: '<path d="M60 60 L92 40 L240 40 L208 60 Z"' + DG + '/><path d="M60 60 L60 74 L208 74 L240 54 L240 40"' + DG + '/>'
+      + '<text x="150" y="34" text-anchor="middle" font-size="14" font-weight="700" fill="#e8590c">العرض</text>'
+      + '<text x="255" y="58" text-anchor="middle" font-size="13" font-weight="700" fill="#e8590c">t</text>',
+    fields: [{ id: 'a', label: 'العرض (مم)', val: 1000 }, { id: 't', label: 'السمك (مم)', val: 3 }, { id: 'L', label: 'الطول (متر)', val: 2 }],
+    hint: 'لوح صاج: العرض بالمليمتر والطول بالمتر. وزن المتر المربع = السمك × ٧٫٨٥.',
+    check: function (v) {
+      if (!(v.a > 0 && v.t > 0 && v.L > 0)) return 'راجع الأرقام.';
+      return '';
+    },
+    area: function (v) { return v.a * v.t; },
+    per: function (v) { return 2 * (v.a + v.t); },
+    extra: function (v) { return [['وزن المتر المربع', f2(v.t * 7.85), 'كجم/م²'], ['مساحة اللوح', f2(v.a / 1000 * v.L), 'م²']]; }
+  });
+
+  if (window.__SEC_ADD) window.__SEC_ADD('s2', ['wh', 'wr', 'wp', 'ws']);
+})();
+
+// ===== v1.4: كتالوج لكل قسم — التقسيمات السنوية =====
+// قسم -> كارت لكل سنة -> شاشة السنة فيها تصاميمها.
+// إضافة سنة جديدة = سطر واحد في CAT تحت القسم، وتكتب أرقام التصاميم اللي فيها.
+(function () {
+  setTimeout(function () {
+    if (!window.__HOME13 || !window.__HOME13.sections) return;
+    var footer = document.querySelector('footer');
+    if (!footer) return;
+    function ar(n) { return String(n).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[+d]; }); }
+
+    var st = document.createElement('style');
+    st.textContent = '.yrWrap{display:flex;flex-direction:column;gap:9px;margin-top:4px}'
+      + '.yr{display:flex;align-items:center;gap:10px;width:100%;background:var(--card);border:1px solid var(--line);'
+      + 'border-radius:16px;padding:12px;cursor:pointer;font:inherit;color:inherit;text-align:start;box-shadow:0 1px 3px rgba(0,0,0,.10)}'
+      + '.yr .yrt{flex:1 1 auto;min-width:0}'
+      + '.yr .yrt b{display:block;font-size:19px;font-weight:800;line-height:1.2;letter-spacing:.5px}'
+      + '.yr .yrt small{display:block;color:var(--mute);font-size:11.5px;margin-top:2px}'
+      + '.yr .yra{display:flex;align-items:center;gap:3px;flex:0 0 auto;max-width:120px;overflow:hidden}'
+      + '.yr .yra svg{width:34px;height:34px;display:block;flex:0 0 auto}'
+      + '.yr .yrc{flex:0 0 auto;color:var(--mute);font-size:20px;line-height:1}';
+    document.head.appendChild(st);
+
+    // سجل البلاطات: أي تصميم موجود في البرنامج، عشان سنة جديدة تقدر تستخدمه
+    var reg = {};
+    Array.prototype.forEach.call(document.querySelectorAll('.tile[data-go]'), function (t) {
+      var id = t.getAttribute('data-go');
+      if (id && !reg[id]) reg[id] = t;
+    });
+
+    // ===== البيانات =====
+    // items: null = كل تصاميم القسم زي ما هي. سنة جديدة: { y: '2027', label: '٢٠٢٧', note: '...', items: ['dr13','dr14'] }
+    var CAT = {
+      s1: [{ y: '2026', label: '٢٠٢٦', note: 'أشكال فرد الصاج والكور والقباب', items: null }],
+      s2: [{ y: '2026', label: '٢٠٢٦', note: 'أوزان الحديد والصاج والقطاعات', items: null }],
+      s3: [{ y: '2026', label: '٢٠٢٦', note: 'قص وزوايا وثني', items: null }],
+      s4: [{ y: '2026', label: '٢٠٢٦', note: 'سلالم حديد', items: null }],
+      s5: [{ y: '2026', label: '٢٠٢٦', note: 'أبواب كريتال', items: null }],
+      s6: [{ y: '2026', label: '٢٠٢٦', note: 'شبابيك كريتال', items: null }],
+      s7: [{ y: '2026', label: '٢٠٢٦', note: 'أثاث حديد', items: null }],
+      s8: [{ y: '2026', label: '٢٠٢٦', note: 'عربيات ومعدات', items: null }]
+    };
+
+    var PARENT = {};
+    var out = [];
+
+    window.__HOME13.sections.forEach(function (info) {
+      var sid = info.id;
+      var secEl = document.getElementById('v-' + sid);
+      if (!secEl) return;
+      var base = secEl.querySelector('.grid, .drgrid');
+      if (!base) return;
+      var cls = base.className;
+      var years = (CAT[sid] || [{ y: '2026', label: '٢٠٢٦', note: info.name, items: null }]).slice()
+        .sort(function (a, b) { return (+b.y) - (+a.y); });
+      var recs = [];
+
+      years.forEach(function (yr) {
+        var yid = sid + '-y' + yr.y;
+        var yv = document.createElement('section');
+        yv.id = 'v-' + yid;
+        yv.className = 'hide';
+        yv.innerHTML = '<div class="card"><div class="' + cls + '" id="' + yid + 'G"></div>'
+          + '<p class="note">' + (yr.note || info.name) + ' · ' + yr.label + '</p></div>';
+        footer.insertAdjacentElement('beforebegin', yv);
+        if (views.indexOf(yid) < 0) views.push(yid);
+        titles[yid] = info.name + ' · ' + yr.label;
+        PARENT[yid] = sid;
+        var g = yv.querySelector('#' + yid + 'G');
+        if (yr.items === null || yr.items === undefined) {
+          Array.prototype.slice.call(base.querySelectorAll('.tile')).forEach(function (t) { g.appendChild(t); });
+        } else {
+          yr.items.forEach(function (id) {
+            var src = reg[id];
+            if (!src) return;
+            var c = src.cloneNode(true);
+            c.style.display = '';
+            c.onclick = function () { show(id); };
+            g.appendChild(c);
+          });
+        }
+        recs.push({ id: yid, y: yr.y, label: yr.label, count: g.querySelectorAll('.tile').length, grid: g });
+      });
+
+      // كارتات السنين مكان شبكة القسم
+      var wrap = document.createElement('div');
+      wrap.className = 'yrWrap';
+      recs.forEach(function (r) {
+        var arts = Array.prototype.slice.call(r.grid.querySelectorAll('.tile svg')).slice(0, 3)
+          .map(function (sv) { return sv.outerHTML; }).join('');
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'yr';
+        b.innerHTML = '<span class="yrt"><b>' + r.label + '</b><small>' + ar(r.count) + ' تصميم</small></span>'
+          + '<span class="yra">' + arts + '</span><span class="yrc">‹</span>';
+        b.onclick = function () { show(r.id); };
+        wrap.appendChild(b);
+      });
+      base.parentNode.insertBefore(wrap, base);
+      base.parentNode.removeChild(base);
+      var note = secEl.querySelector('p.note');
+      if (note) note.textContent = 'كتالوج ' + info.name + ' — اختار السنة اللي تشتغل عليها.';
+
+      out.push({ id: sid, years: recs.map(function (r) { return { id: r.id, y: r.y, count: r.count }; }) });
+    });
+
+    // الرجوع: من التصميم لسنة القسم، ومن السنة للقسم، ومن القسم للرئيسية
+    var cur = 'home';
+    var prevShow = window.show;
+    window.show = function (v) { cur = v; return prevShow.apply(window, arguments); };
+    var bk = document.getElementById('back');
+    if (bk) bk.onclick = function () { show(PARENT[cur] || 'home'); };
+
+    window.__CATALOG = {
+      sections: out,
+      total: out.reduce(function (a, s) { return a + s.years.reduce(function (b, y) { return b + y.count; }, 0); }, 0),
+      parentOf: function (yid) { return PARENT[yid] || 'home'; },
+      data: CAT
     };
   }, 0);
 })();
@@ -4868,6 +5229,14 @@ if (typeof module !== 'undefined') module.exports = CRIT;
     fxt: 'ترابيزة X زجاج طربيزة اثاث حديد لحام',
     fns: 'طقم ترابيزات متداخلة تقفيل اثاث حديد',
     ftr: 'تربيعة عربة نقل عجل تربية اثاث حديد معدات',
+    dr13: 'باب كريتال درفة عيون ابواب حديد مشغول',
+    dr17: 'باب كريتال درفتين عيون ابواب حديد مشغول',
+    dr14: 'باب كريتال درفة شبكة ابواب حديد مشغول',
+    dr18: 'باب كريتال درفتين شبكة ابواب حديد مشغول',
+    dr15: 'باب كريتال درفة قضبان مائلة ابواب حديد مشغول',
+    dr19: 'باب كريتال درفتين قضبان مائلة ابواب حديد مشغول',
+    dr16: 'باب كريتال درفة لوحة مزدوجة ابواب حديد مشغول',
+    dr20: 'باب كريتال درفتين لوحة مزدوجة ابواب حديد مشغول',
   };
   function norm(s) { return String(s).replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').toLowerCase(); }
   function match(hay, q) { var h = norm(hay), nq = norm(q), w = nq.split(/\s+/).filter(Boolean); if (nq.indexOf('لا مركزي') < 0 && nq.indexOf('لامركزي') < 0) h = h.replace(/لا ?مركزي/g, ' '); return w.every(function (x) { return h.indexOf(x) >= 0; }); }
@@ -5188,7 +5557,7 @@ drawEccDiag = function () {
 
 // ===== v14b: 3D morphing welcome icon (approved by Ahmed) + splash + version chip =====
 (function () {
-  var VER = '1.3', VERAR = '١٫٣';
+  var VER = '1.4', VERAR = '١٫٦';
   var INNER = '<defs><linearGradient id="mxFace" x1="0.12" y1="0" x2="0.78" y2="1"><stop offset="0" stop-color="#fff6c9"/><stop offset="0.2" stop-color="#ffe27a"/><stop offset="0.52" stop-color="#f7c333"/><stop offset="0.8" stop-color="#d8930f"/><stop offset="1" stop-color="#b26c07"/></linearGradient><linearGradient id="mxSide" x1="0" y1="0" x2="0.55" y2="1"><stop offset="0" stop-color="#a5600a"/><stop offset="0.5" stop-color="#7a4205"/><stop offset="1" stop-color="#452103"/></linearGradient><linearGradient id="mxBevel" x1="0.1" y1="0" x2="0.9" y2="1"><stop offset="0" stop-color="#fffdf2"/><stop offset="0.32" stop-color="#ffeaa8"/><stop offset="0.6" stop-color="#dfa22a"/><stop offset="1" stop-color="#7f4a05"/></linearGradient><linearGradient id="mxSheen" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="0.42" stop-color="#fff" stop-opacity=".6"/><stop offset="0.58" stop-color="#fff" stop-opacity=".6"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><filter id="mxBlur" x="-45%" y="-45%" width="190%" height="190%"><feGaussianBlur stdDeviation="7"/></filter><filter id="mxAo" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.6"/></filter><clipPath id="mxClip"><polygon points="34.0,100.0 121.7,21.0 138.2,44.6 148.5,71.5 152.0,100.0 148.5,128.5 138.2,155.4 121.7,179.0"><animate attributeName="points" dur="10s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.22;.30;.46;.54;.70;.78;1" keySplines=".42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1" values="34.0,100.0 121.7,21.0 138.2,44.6 148.5,71.5 152.0,100.0 148.5,128.5 138.2,155.4 121.7,179.0;34.0,100.0 121.7,21.0 138.2,44.6 148.5,71.5 152.0,100.0 148.5,128.5 138.2,155.4 121.7,179.0;36.0,36.0 150.0,36.0 150.0,64.0 150.0,92.0 92.0,92.0 92.0,123.0 92.0,154.0 36.0,154.0;36.0,36.0 150.0,36.0 150.0,64.0 150.0,92.0 92.0,92.0 92.0,123.0 92.0,154.0 36.0,154.0;152.0,152.0 138.0,100.0 100.0,62.0 48.0,48.0 48.0,100.0 74.0,107.0 93.0,126.0 100.0,152.0;152.0,152.0 138.0,100.0 100.0,62.0 48.0,48.0 48.0,100.0 74.0,107.0 93.0,126.0 100.0,152.0;34.0,100.0 121.7,21.0 138.2,44.6 148.5,71.5 152.0,100.0 148.5,128.5 138.2,155.4 121.7,179.0;34.0,100.0 121.7,21.0 138.2,44.6 148.5,71.5 152.0,100.0 148.5,128.5 138.2,155.4 121.7,179.0"/></polygon></clipPath></defs><g><animateTransform attributeName="transform" type="rotate" dur="10s" repeatCount="indefinite" values="0 100 100;0 100 100;-6 100 100;0 100 100;0 100 100;6 100 100;0 100 100;0 100 100;-6 100 100;0 100 100;0 100 100" keyTimes="0;.22;.26;.30;.46;.50;.54;.70;.74;.78;1" calcMode="spline" keySplines=".4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1"/><polygon points="46.0,130.0 133.7,51.0 150.2,74.6 160.5,101.5 164.0,130.0 160.5,158.5 150.2,185.4 133.7,209.0" fill="#000" opacity="0.4" filter="url(#mxBlur)"><animate attributeName="points" dur="10s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.22;.30;.46;.54;.70;.78;1" keySplines=".42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1" values="46.0,130.0 133.7,51.0 150.2,74.6 160.5,101.5 164.0,130.0 160.5,158.5 150.2,185.4 133.7,209.0;46.0,130.0 133.7,51.0 150.2,74.6 160.5,101.5 164.0,130.0 160.5,158.5 150.2,185.4 133.7,209.0;48.0,66.0 162.0,66.0 162.0,94.0 162.0,122.0 104.0,122.0 104.0,153.0 104.0,184.0 48.0,184.0;48.0,66.0 162.0,66.0 162.0,94.0 162.0,122.0 104.0,122.0 104.0,153.0 104.0,184.0 48.0,184.0;164.0,182.0 150.0,130.0 112.0,92.0 60.0,78.0 60.0,130.0 86.0,137.0 105.0,156.0 112.0,182.0;164.0,182.0 150.0,130.0 112.0,92.0 60.0,78.0 60.0,130.0 86.0,137.0 105.0,156.0 112.0,182.0;46.0,130.0 133.7,51.0 150.2,74.6 160.5,101.5 164.0,130.0 160.5,158.5 150.2,185.4 133.7,209.0;46.0,130.0 133.7,51.0 150.2,74.6 160.5,101.5 164.0,130.0 160.5,158.5 150.2,185.4 133.7,209.0"/></polygon><polygon points="41.0,109.5 128.7,30.5 145.2,54.1 155.5,81.0 159.0,109.5 155.5,138.0 145.2,164.9 128.7,188.5" fill="url(#mxSide)" opacity="0.99"><animate attributeName="points" dur="10s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.22;.30;.46;.54;.70;.78;1" keySplines=".42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1" values="41.0,109.5 128.7,30.5 145.2,54.1 155.5,81.0 159.0,109.5 155.5,138.0 145.2,164.9 128.7,188.5;41.0,109.5 128.7,30.5 145.2,54.1 155.5,81.0 159.0,109.5 155.5,138.0 145.2,164.9 128.7,188.5;45.5,41.5 159.5,41.5 159.5,69.5 159.5,97.5 101.5,97.5 101.5,128.5 101.5,159.5 45.5,159.5;45.5,41.5 159.5,41.5 159.5,69.5 159.5,97.5 101.5,97.5 101.5,128.5 101.5,159.5 45.5,159.5;159.0,161.5 145.0,109.5 107.0,71.5 55.0,57.5 55.0,109.5 81.0,116.5 100.0,135.5 107.0,161.5;159.0,161.5 145.0,109.5 107.0,71.5 55.0,57.5 55.0,109.5 81.0,116.5 100.0,135.5 107.0,161.5;41.0,109.5 128.7,30.5 145.2,54.1 155.5,81.0 159.0,109.5 155.5,138.0 145.2,164.9 128.7,188.5;41.0,109.5 128.7,30.5 145.2,54.1 155.5,81.0 159.0,109.5 155.5,138.0 145.2,164.9 128.7,188.5"/></polygon><polygon points="39.6,107.6 127.3,28.6 143.8,52.2 154.1,79.1 157.6,107.6 154.1,136.1 143.8,163.0 127.3,186.6" fill="url(#mxSide)" opacity="0.99"><animate attributeName="points" dur="10s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.22;.30;.46;.54;.70;.78;1" keySplines=".42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1" values="39.6,107.6 127.3,28.6 143.8,52.2 154.1,79.1 157.6,107.6 154.1,136.1 143.8,163.0 127.3,186.6;39.6,107.6 127.3,28.6 143.8,52.2 154.1,79.1 157.6,107.6 154.1,136.1 143.8,163.0 127.3,186.6;43.6,40.4 157.6,40.4 157.6,68.4 157.6,96.4 99.6,96.4 99.6,127.4 99.6,158.4 43.6,158.4;43.6,40.4 157.6,40.4 157.6,68.4 157.6,96.4 99.6,96.4 99.6,127.4 99.6,158.4 43.6,158.4;157.6,159.6 143.6,107.6 105.6,69.6 53.6,55.6 53.6,107.6 79.6,114.6 98.6,133.6 105.6,159.6;157.6,159.6 143.6,107.6 105.6,69.6 53.6,55.6 53.6,107.6 79.6,114.6 98.6,133.6 105.6,159.6;39.6,107.6 127.3,28.6 143.8,52.2 154.1,79.1 157.6,107.6 154.1,136.1 143.8,163.0 127.3,186.6;39.6,107.6 127.3,28.6 143.8,52.2 154.1,79.1 157.6,107.6 154.1,136.1 143.8,163.0 127.3,186.6"/></polygon><polygon points="38.2,105.7 125.9,26.7 142.4,50.3 152.7,77.2 156.2,105.7 152.7,134.2 142.4,161.1 125.9,184.7" fill="url(#mxSide)" opacity="0.99"><animate attributeName="points" dur="10s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.22;.30;.46;.54;.70;.78;1" keySplines=".42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1" values="38.2,105.7 125.9,26.7 142.4,50.3 152.7,77.2 156.2,105.7 152.7,134.2 142.4,161.1 125.9,184.7;38.2,105.7 125.9,26.7 142.4,50.3 152.7,77.2 156.2,105.7 152.7,134.2 142.4,161.1 125.9,184.7;41.7,39.3 155.7,39.3 155.7,67.3 155.7,95.3 97.7,95.3 97.7,126.3 97.7,157.3 41.7,157.3;41.7,39.3 155.7,39.3 155.7,67.3 155.7,95.3 97.7,95.3 97.7,126.3 97.7,157.3 41.7,157.3;156.2,157.7 142.2,105.7 104.2,67.7 52.2,53.7 52.2,105.7 78.2,112.7 97.2,131.7 104.2,157.7;156.2,157.7 142.2,105.7 104.2,67.7 52.2,53.7 52.2,105.7 78.2,112.7 97.2,131.7 104.2,157.7;38.2,105.7 125.9,26.7 142.4,50.3 152.7,77.2 156.2,105.7 152.7,134.2 142.4,161.1 125.9,184.7;38.2,105.7 125.9,26.7 142.4,50.3 152.7,77.2 156.2,105.7 152.7,134.2 142.4,161.1 125.9,184.7"/></polygon><polygon points="36.8,103.8 124.5,24.8 141.0,48.4 151.3,75.3 154.8,103.8 151.3,132.3 141.0,159.2 124.5,182.8" fill="url(#mxSide)" opacity="0.99"><animate attributeName="points" dur="10s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.22;.30;.46;.54;.70;.78;1" keySplines=".42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1" values="36.8,103.8 124.5,24.8 141.0,48.4 151.3,75.3 154.8,103.8 151.3,132.3 141.0,159.2 124.5,182.8;36.8,103.8 124.5,24.8 141.0,48.4 151.3,75.3 154.8,103.8 151.3,132.3 141.0,159.2 124.5,182.8;39.8,38.2 153.8,38.2 153.8,66.2 153.8,94.2 95.8,94.2 95.8,125.2 95.8,156.2 39.8,156.2;39.8,38.2 153.8,38.2 153.8,66.2 153.8,94.2 95.8,94.2 95.8,125.2 95.8,156.2 39.8,156.2;154.8,155.8 140.8,103.8 102.8,65.8 50.8,51.8 50.8,103.8 76.8,110.8 95.8,129.8 102.8,155.8;154.8,155.8 140.8,103.8 102.8,65.8 50.8,51.8 50.8,103.8 76.8,110.8 95.8,129.8 102.8,155.8;36.8,103.8 124.5,24.8 141.0,48.4 151.3,75.3 154.8,103.8 151.3,132.3 141.0,159.2 124.5,182.8;36.8,103.8 124.5,24.8 141.0,48.4 151.3,75.3 154.8,103.8 151.3,132.3 141.0,159.2 124.5,182.8"/></polygon><polygon points="35.4,101.9 123.1,22.9 139.6,46.5 149.9,73.4 153.4,101.9 149.9,130.4 139.6,157.3 123.1,180.9" fill="url(#mxSide)" opacity="0.99"><animate attributeName="points" dur="10s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.22;.30;.46;.54;.70;.78;1" keySplines=".42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1" values="35.4,101.9 123.1,22.9 139.6,46.5 149.9,73.4 153.4,101.9 149.9,130.4 139.6,157.3 123.1,180.9;35.4,101.9 123.1,22.9 139.6,46.5 149.9,73.4 153.4,101.9 149.9,130.4 139.6,157.3 123.1,180.9;37.9,37.1 151.9,37.1 151.9,65.1 151.9,93.1 93.9,93.1 93.9,124.1 93.9,155.1 37.9,155.1;37.9,37.1 151.9,37.1 151.9,65.1 151.9,93.1 93.9,93.1 93.9,124.1 93.9,155.1 37.9,155.1;153.4,153.9 139.4,101.9 101.4,63.9 49.4,49.9 49.4,101.9 75.4,108.9 94.4,127.9 101.4,153.9;153.4,153.9 139.4,101.9 101.4,63.9 49.4,49.9 49.4,101.9 75.4,108.9 94.4,127.9 101.4,153.9;35.4,101.9 123.1,22.9 139.6,46.5 149.9,73.4 153.4,101.9 149.9,130.4 139.6,157.3 123.1,180.9;35.4,101.9 123.1,22.9 139.6,46.5 149.9,73.4 153.4,101.9 149.9,130.4 139.6,157.3 123.1,180.9"/></polygon><polygon points="36.5,103.5 124.2,24.5 140.7,48.1 151.0,75.0 154.5,103.5 151.0,132.0 140.7,158.9 124.2,182.5" fill="#3d1e02" opacity="0.5" filter="url(#mxAo)"><animate attributeName="points" dur="10s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.22;.30;.46;.54;.70;.78;1" keySplines=".42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1" values="36.5,103.5 124.2,24.5 140.7,48.1 151.0,75.0 154.5,103.5 151.0,132.0 140.7,158.9 124.2,182.5;36.5,103.5 124.2,24.5 140.7,48.1 151.0,75.0 154.5,103.5 151.0,132.0 140.7,158.9 124.2,182.5;38.5,39.5 152.5,39.5 152.5,67.5 152.5,95.5 94.5,95.5 94.5,126.5 94.5,157.5 38.5,157.5;38.5,39.5 152.5,39.5 152.5,67.5 152.5,95.5 94.5,95.5 94.5,126.5 94.5,157.5 38.5,157.5;154.5,155.5 140.5,103.5 102.5,65.5 50.5,51.5 50.5,103.5 76.5,110.5 95.5,129.5 102.5,155.5;154.5,155.5 140.5,103.5 102.5,65.5 50.5,51.5 50.5,103.5 76.5,110.5 95.5,129.5 102.5,155.5;36.5,103.5 124.2,24.5 140.7,48.1 151.0,75.0 154.5,103.5 151.0,132.0 140.7,158.9 124.2,182.5;36.5,103.5 124.2,24.5 140.7,48.1 151.0,75.0 154.5,103.5 151.0,132.0 140.7,158.9 124.2,182.5"/></polygon><polygon points="34.0,100.0 121.7,21.0 138.2,44.6 148.5,71.5 152.0,100.0 148.5,128.5 138.2,155.4 121.7,179.0" fill="url(#mxFace)" stroke="url(#mxBevel)" stroke-width="2.6" stroke-linejoin="round"><animate attributeName="points" dur="10s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.22;.30;.46;.54;.70;.78;1" keySplines=".42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1" values="34.0,100.0 121.7,21.0 138.2,44.6 148.5,71.5 152.0,100.0 148.5,128.5 138.2,155.4 121.7,179.0;34.0,100.0 121.7,21.0 138.2,44.6 148.5,71.5 152.0,100.0 148.5,128.5 138.2,155.4 121.7,179.0;36.0,36.0 150.0,36.0 150.0,64.0 150.0,92.0 92.0,92.0 92.0,123.0 92.0,154.0 36.0,154.0;36.0,36.0 150.0,36.0 150.0,64.0 150.0,92.0 92.0,92.0 92.0,123.0 92.0,154.0 36.0,154.0;152.0,152.0 138.0,100.0 100.0,62.0 48.0,48.0 48.0,100.0 74.0,107.0 93.0,126.0 100.0,152.0;152.0,152.0 138.0,100.0 100.0,62.0 48.0,48.0 48.0,100.0 74.0,107.0 93.0,126.0 100.0,152.0;34.0,100.0 121.7,21.0 138.2,44.6 148.5,71.5 152.0,100.0 148.5,128.5 138.2,155.4 121.7,179.0;34.0,100.0 121.7,21.0 138.2,44.6 148.5,71.5 152.0,100.0 148.5,128.5 138.2,155.4 121.7,179.0"/></polygon><g clip-path="url(#mxClip)"><g opacity=".5"><polygon points="32.7,98.3 120.4,19.3 136.9,42.9 147.2,69.8 150.7,98.3 147.2,126.8 136.9,153.7 120.4,177.3" fill="none" stroke="#fffbe6" stroke-width="1.5" stroke-linejoin="round"><animate attributeName="points" dur="10s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.22;.30;.46;.54;.70;.78;1" keySplines=".42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1;.42 0 .18 1" values="32.7,98.3 120.4,19.3 136.9,42.9 147.2,69.8 150.7,98.3 147.2,126.8 136.9,153.7 120.4,177.3;32.7,98.3 120.4,19.3 136.9,42.9 147.2,69.8 150.7,98.3 147.2,126.8 136.9,153.7 120.4,177.3;34.7,34.3 148.7,34.3 148.7,62.3 148.7,90.3 90.7,90.3 90.7,121.3 90.7,152.3 34.7,152.3;34.7,34.3 148.7,34.3 148.7,62.3 148.7,90.3 90.7,90.3 90.7,121.3 90.7,152.3 34.7,152.3;150.7,150.3 136.7,98.3 98.7,60.3 46.7,46.3 46.7,98.3 72.7,105.3 91.7,124.3 98.7,150.3;150.7,150.3 136.7,98.3 98.7,60.3 46.7,46.3 46.7,98.3 72.7,105.3 91.7,124.3 98.7,150.3;32.7,98.3 120.4,19.3 136.9,42.9 147.2,69.8 150.7,98.3 147.2,126.8 136.9,153.7 120.4,177.3;32.7,98.3 120.4,19.3 136.9,42.9 147.2,69.8 150.7,98.3 147.2,126.8 136.9,153.7 120.4,177.3"/></polygon></g></g><g clip-path="url(#mxClip)" opacity=".8"><rect x="-100" y="0" width="76" height="200" fill="url(#mxSheen)" transform="rotate(20 100 100)"><animateTransform attributeName="transform" type="translate" dur="10s" repeatCount="indefinite" values="0 0;0 0;330 0;330 0" keyTimes="0;.52;.76;1"/></rect></g><g class="mxdim" opacity="0"><animate attributeName="opacity" dur="10s" repeatCount="indefinite" values="0;0;0;0;0;0;1;0" keyTimes="0;.22;.30;.46;.54;.70;.78;1"/><path d="M34 194 L152 194" stroke="#63d982" stroke-width="3.2" stroke-linecap="round"/><path d="M34 188 v12 M152 188 v12" stroke="#63d982" stroke-width="3.2" stroke-linecap="round"/><path d="M34 100 L34 194" stroke="#63d982" stroke-width="1.5" stroke-dasharray="4 5" opacity=".75"/></g></g>';
   var reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   function staticize(s) { return s.replace(/<animate[A-Za-z]*[^>]*\/>/g, ''); }
@@ -5203,7 +5572,7 @@ drawEccDiag = function () {
     + '#hero .hSub{font:600 12.5px Tahoma,sans-serif;color:var(--mute)}'
     + '#hero .hIcon{filter:drop-shadow(0 10px 16px rgba(0,0,0,.35))}'
     + '#verChip{display:inline-block;margin-inline-start:8px;font:700 11px Tahoma,sans-serif;color:var(--mute);'
-    + 'background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:2px 8px;vertical-align:middle}'
+    + 'background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:3px 10px;vertical-align:middle;flex:0 0 auto;white-space:nowrap}'
     + '#splash{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;align-items:center;justify-content:center;'
     + 'gap:12px;background:radial-gradient(circle at 50% 38%,#1b4d7d 0%,#0d2a4a 58%,#06111f 100%);'
     + 'transition:opacity .45s ease;text-align:center;padding:24px}'
@@ -5312,7 +5681,7 @@ drawEccDiag = function () {
   var FB = 'https://www.facebook.com/share/1U4yKNWrGT/';
   var TG = 'https://t.me/SanTo0oX';
 
-  var NEWTITLE = 'الجديد في الإصدار ' + ((window.__MORPH && window.__MORPH.versionLabel) || '١٫٣');
+  var NEWTITLE = 'الجديد في الإصدار ' + ((window.__MORPH && window.__MORPH.versionLabel) || '١٫٦');
 
   function sheet(id, title, bodyHtml) {
     var old = document.getElementById(id);
@@ -5338,14 +5707,10 @@ drawEccDiag = function () {
   }
 
   var WHATS_NEW = '<ul>'
-    + '<li><b>الإصدار ١٫٣</b></li>'
-    + '<li>عدلنا الرئيسية: بقت ٨ تقسيمات، كل تقسيم باسمه وعدد شاشاته وصورة مصغرة من أشكاله.</li>'
-    + '<li>أضفنا شاشة لكل تقسيم بتجمع أشكاله في مكان واحد: فرد الصاج والأشكال، الأوزان، قص وزوايا، سلالم، أبواب، شبابيك، أثاث حديد، عربيات ومعدات.</li>'
-    + '<li>عدلنا البحث في الرئيسية: بيدوّر في كل التقسيمات وبيعرض النتايج في نفس المكان.</li>'
-    + '<li>أضفنا الفهرس الكامل في آخر الرئيسية.</li>'
-    + '<li>عدلنا رسومات الأبواب والشبابيك وأثاث حديد ووزن الحديد: ألوان ثابتة بتبان على كل الثيمات (الأزرق والأسود والفاتح والمخصص) ومش بتتغير مع لون الشاشة.</li>'
-    + '<li>عدلنا مربع الوزن (كيلو) في شاشة أدوات المعلم عشان يبان على الثيم الغامق.</li>'
-    + '<li>عدلنا الإصدار ل١٫٣ وغيرنا نسخة الكاش عشان التحديث يوصل للموبايل.</li>'
+    + '<li><b>الإصدار ١٫٦</b></li>'
+    + '<li>أضفنا أربع تصميمات أبواب جديدة: عيون، شبكة، قضبان مائلة، لوحة مزدوجة — كل واحد درفة ودرفتين.</li>'
+    + '<li>كل تصميم جديد بقى ليه رسمته وقائمة قصه: عدد القضبان وأطوالها والزوايا وطول العين والإطار.</li>'
+    + '<li>عدلنا الإصدار ل١٫٦ وغيرنا نسخة الكاش عشان التحديث يوصل للموبايل.</li>'
     + '</ul>';
 
   var PHOTO = 'data:image/webp;base64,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';
@@ -5811,11 +6176,11 @@ window.__TEACHING = {"frustum":{"line":"فرد مسلوب مركزي من قطر
     chk(nsrc && nsrc.style.display !== 'none' && nsrc.textContent.length > 10, 'seed note missing');
     // library grid
     var tiles = document.querySelectorAll('#v-drlib .drgrid')[0].querySelectorAll('.tile');
-    chk(tiles.length === 12, 'library tiles: ' + tiles.length);
+    chk(tiles.length === 20, 'library tiles: ' + tiles.length);
     chk(document.querySelectorAll('#v-home .tile[data-go="drlib"]').length === 1, 'library home tile missing');
     chk(document.querySelectorAll('#v-home .tile[data-go="sts"]').length === 1, 'stair home tile missing');
     // version
-    chk(document.getElementById('verChip') && document.getElementById('verChip').textContent.indexOf('١٫٣') >= 0, 'version chip not 1.3');
+    chk(document.getElementById('verChip') && document.getElementById('verChip').textContent.indexOf('١٫٦') >= 0, 'version chip not 1.6');
     var d = document.createElement('div'); d.id = 'selftest'; d.style.display = 'none';
     d.textContent = 'SELFTEST ' + JSON.stringify(R);
     document.body.appendChild(d);
@@ -5945,7 +6310,7 @@ window.__TEACHING = {"frustum":{"line":"فرد مسلوب مركزي من قطر
     var lib = document.getElementById('v-drlib');
     chk(!!lib, 'library missing');
     chk(lib.querySelectorAll('.drgrid').length === 3, 'library sections: ' + lib.querySelectorAll('.drgrid').length);
-    chk(lib.querySelectorAll('.tile').length === 28, 'library tiles: ' + lib.querySelectorAll('.tile').length);
+    chk(lib.querySelectorAll('.tile').length === 36, 'library tiles: ' + lib.querySelectorAll('.tile').length);
     chk(lib.querySelectorAll('.wingrid .tile').length === 12, 'window tiles');
     chk(lib.querySelectorAll('.furgrid .tile').length === 4, 'furniture tiles');
     chk(lib.textContent.indexOf('أثاث حديد') >= 0 && lib.textContent.indexOf('شبابيك') >= 0, 'library sections text');
@@ -5977,39 +6342,49 @@ window.__TEACHING = {"frustum":{"line":"فرد مسلوب مركزي من قطر
       var h = sv.outerHTML;
       if (h.indexOf('url(#g') < 0) chk(h.indexOf('var(--') < 0, 'theme colour on line-art tile #' + i);
     });
-    // v1.3: التقسيمات الثمانية
-    if (window.__HOME13) {
-      var HS = window.__HOME13.sections;
-      chk(HS.length === 8, 'sections: ' + HS.length);
-      var tot = 0;
-      HS.forEach(function (s) { chk(s.count > 0, 'empty section: ' + s.id); tot += s.count; });
-      chk(tot === window.__HOME13.total, 'section total mismatch');
-      chk(tot === 82, 'section tiles total: ' + tot);
-      HS.forEach(function (s) {
-        chk(VIEWS.indexOf(s.id) >= 0, 'section view missing: ' + s.id);
-        chk(document.getElementById('v-' + s.id) !== null, 'section element: ' + s.id);
-      });
-      var seen = {};
-      HS.forEach(function (s) {
-        Array.prototype.forEach.call(document.querySelectorAll('#v-' + s.id + ' .tile'), function (t) {
-          var k = t.getAttribute('data-go'); seen[k] = (seen[k] || 0) + 1;
+    // v1.4: كتالوج كل قسم بالسنين
+    if (window.__CATALOG) {
+      var CS = window.__CATALOG.sections;
+      chk(CS.length === 8, 'catalog sections: ' + CS.length);
+      var tot = 0, seen = {};
+      CS.forEach(function (s) {
+        chk(s.years.length >= 1, 'no year in ' + s.id);
+        chk(document.getElementById('v-' + s.id) !== null, 'section element ' + s.id);
+        chk(document.querySelectorAll('#v-' + s.id + ' .yr').length === s.years.length, 'year cards ' + s.id);
+        s.years.forEach(function (y) {
+          chk(y.count > 0, 'empty year ' + y.id);
+          tot += y.count;
+          chk(VIEWS.indexOf(y.id) >= 0, 'year view missing ' + y.id);
+          chk(titles[y.id] && titles[y.id].length > 2, 'year title ' + y.id);
+          chk(window.__CATALOG.parentOf(y.id) === s.id, 'year parent ' + y.id);
+          Array.prototype.forEach.call(document.querySelectorAll('#v-' + y.id + ' .tile'), function (t) {
+            var id = t.getAttribute('data-go');
+            chk(VIEWS.indexOf(id) >= 0 || id === 'cone', 'year tile has no view: ' + id);
+            chk(t.textContent.trim().length > 0, 'year tile label: ' + id);
+            seen[id] = (seen[id] || 0) + 1;
+          });
         });
       });
-      Object.keys(seen).forEach(function (k) { chk(seen[k] === 1, 'tile in two sections: ' + k + ' x' + seen[k]); });
+      chk(tot >= 82, 'catalog total: ' + tot);
+      chk(tot === window.__CATALOG.total, 'catalog total mismatch');
+      Object.keys(seen).forEach(function (k) { chk(seen[k] === 1, 'tile in two years: ' + k + ' x' + seen[k]); });
       chk(document.querySelectorAll('#v-home .sect').length === 8, 'home cards: ' + document.querySelectorAll('#v-home .sect').length);
       chk(document.querySelectorAll('#v-home .idxrow').length === 1, 'index row missing');
-      // كل شاشة في التقسيمات لازم تفتح شاشتها الحقيقية
-      HS.forEach(function (s) {
-        Array.prototype.forEach.call(document.querySelectorAll('#v-' + s.id + ' .tile'), function (t) {
-          var id = t.getAttribute('data-go');
-          chk(VIEWS.indexOf(id) >= 0 || id === 'cone', 'section tile has no view: ' + id);
-          chk(titles[id] && t.textContent.trim().length > 0, 'section tile label: ' + id);
-        });
+      // كل شاشة وزن جديدة: الرقم لازم يطابق حساب مستقل
+      [['wh', '4.43'], ['wr', '5.37'], ['wp', '4.22'], ['ws', '23.55']].forEach(function (w) {
+        chk(VIEWS.indexOf(w[0]) >= 0, 'weight view missing: ' + w[0]);
+        show(w[0]);
+        var gb = document.getElementById(w[0] + 'Go');
+        chk(!!gb, 'weight button: ' + w[0]);
+        if (gb) gb.click();
+        var ot = (document.getElementById(w[0] + 'Out') || {}).textContent || '';
+        chk(ot.indexOf(w[1]) >= 0, 'weight ' + w[0] + ' expected ' + w[1] + ' got ' + ot.slice(0, 60));
       });
+      show('home');
     }
     // version
     var vc = document.getElementById('verChip');
-    chk(vc && vc.textContent.indexOf('١٫٣') >= 0, 'version chip not 1.3');
+    chk(vc && vc.textContent.indexOf('١٫٦') >= 0, 'version chip not 1.6');
     var d = document.getElementById('selftest');
     if (d) {
       var prev = {};
@@ -6155,7 +6530,7 @@ window.__TEACHING = {"frustum":{"line":"فرد مسلوب مركزي من قطر
   var _showI = show;
   show = function (v) {
     _showI(v);
-    if (!SKIP[v] && !done[v] && !allHidden()) setTimeout(function () { open(v); }, 60);
+    if (!SKIP[v] && !/^s[0-9]+-y/.test(v) && !done[v] && !allHidden()) setTimeout(function () { open(v); }, 60);
   };
   window.__INTRO = {
     open: open, line: LINE, reset: function () { done = {}; save(); },
@@ -6262,7 +6637,7 @@ window.__TEACHING = {"frustum":{"line":"فرد مسلوب مركزي من قطر
 
   var ver = document.getElementById('stVer');
   if (window.__MORPH && window.__MORPH.versionLabel) ver.textContent = window.__MORPH.versionLabel;
-  else ver.textContent = '١٫٣';
+  else ver.textContent = '١٫٦';
 
   document.getElementById('stLook').onclick = function () {
     if (window.show) window.show('look');
