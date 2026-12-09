@@ -1861,6 +1861,12 @@ if (typeof module !== 'undefined') module.exports = S6;
   function opt(list, sel) { return list.map(function (o) { return '<option value="' + o[0] + '"' + (String(o[0]) === String(sel) ? ' selected' : '') + '>' + o[1] + '</option>'; }).join(''); }
   function fieldHTML(p, f) {
     var id = p + '_' + f.id;
+    if (f.sw && f.opts) {
+      return '<div class="swwrap"><div class="swlab">' + f.label + '</div>'
+        + '<div class="swseg" data-for="' + id + '">'
+        + f.opts.map(function (o) { return '<button type="button" data-v="' + o[0] + '"' + (o[0] === f.val ? ' class="on"' : '') + '>' + o[1] + '</button>'; }).join('')
+        + '</div><select id="' + id + '" style="display:none">' + opt(f.opts, f.val) + '</select></div>';
+    }
     var inner = f.opts ? '<select id="' + id + '">' + opt(f.opts, f.val) + '</select>' : '<input id="' + id + '" inputmode="decimal" value="' + f.val + '">';
     return '<div' + (f.full ? ' class="full"' : '') + '><label for="' + id + '">' + f.label + '</label>' + inner + '</div>';
   }
@@ -2168,6 +2174,25 @@ if (typeof module !== 'undefined') module.exports = S6;
   });
 
   window.UI2 = { defView: defView, drawItems: drawItems, arcPts: arcPts, btns: btns, finish: finish, bad: bad, V: V, VS: VS, THK: THK, MODE: MODE, DEF: DEF, ST: ST };
+  (function () {
+    var st = document.createElement('style');
+    st.textContent = '.swwrap{grid-column:1/-1;margin:2px 0 8px}'
+      + '.swlab{font-size:12.5px;color:var(--mute);margin:0 2px 6px}'
+      + '.swseg{display:flex;gap:6px;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:4px}'
+      + '.swseg button{flex:1 1 0;border:0;background:transparent;color:inherit;font:700 13px Tahoma,sans-serif;padding:10px 6px;border-radius:9px;cursor:pointer}'
+      + '.swseg button.on{background:var(--acc);color:var(--accink)}';
+    document.head.appendChild(st);
+    document.addEventListener('click', function (ev) {
+      var t = ev.target;
+      while (t && t !== document && !(t.className && String(t.className).indexOf('swseg') >= 0)) t = t.parentNode;
+      if (!t || t === document) return;
+      var b = ev.target.closest ? ev.target.closest('button') : null;
+      if (!b || b.parentNode !== t) return;
+      var sel = document.getElementById(t.getAttribute('data-for'));
+      if (sel) { sel.value = b.getAttribute('data-v'); try { sel.dispatchEvent(new Event('change')); } catch (e) {} }
+      Array.prototype.forEach.call(t.querySelectorAll('button'), function (x) { x.className = (x === b) ? 'on' : ''; });
+    });
+  })();
   // ---- home grid ----
   var grid = document.querySelector('#v-home .grid');
   Array.prototype.slice.call(grid.querySelectorAll('.tile.soon')).forEach(function (el) { el.remove(); });
@@ -3577,7 +3602,7 @@ if (typeof module !== 'undefined') module.exports = CRIT;
   };
   var SEL = [
     { id: 'jt', label: 'نوع الحلق', opts: [['box', 'علبة (ماسورة مقفولة)'], ['inv', 'زاوية مقلوبة'], ['flat', 'عدلة على الوش']], val: 'box', full: true },
-    { id: 'basis', label: 'المقاس اللي هتدخله', opts: [['open', 'فتحة الحيطة (الطوب)'], ['out', 'المقاس الكلي للحلق']], val: 'open', full: true },
+    { id: 'basis', label: 'المقاس اللي هتدخله', opts: [['open', 'فتحة الحيطة'], ['out', 'الحلق كامل']], val: 'open', full: true, sw: 1 },
     { id: 'join', label: 'وصلة الحلق', opts: [['post', 'عمود كامل والعارضة بينهم'], ['mitre', 'زوايا ٤٥°']], val: 'post', full: true },
     { id: 'sill', label: 'العتبة السفلية', opts: [['0', 'بدون عتبة'], ['1', 'بعتبة سفلية']], val: '0', full: true },
     { id: 'bm', label: 'القضبان بتتحسب', opts: [['gap', 'بالمسافة بين القضبان'], ['cnt', 'بعدد القضبان']], val: 'gap', full: true }
@@ -3741,7 +3766,8 @@ if (typeof module !== 'undefined') module.exports = CRIT;
     var barRow = e.rows.filter(function (r) { return r.g === 'القضبان' && !r.approx; })[0];
     var det = '';
     var dg = doorSvg(p, e, o);
-    var h = warnCard(e.warn);
+    var warnH = warnCard(e.warn);
+    var h = '';
     h += card('رسم الباب', dg.svg + '<p class="note">الرسم بمقاسات حقيقية بالمليمتر. الأصفر = المفصلة، الأحمر = الكالون، الأخضر = الترباس.</p>');
     h += card('النتيجة', '<div class="res">' +
       cell('مقاس الدرفة', fc(e.Lw) + '×' + fc(e.Lh), 'مم', true) +
@@ -3803,6 +3829,7 @@ if (typeof module !== 'undefined') module.exports = CRIT;
       '<li>تركيب الدرفة في الحلق، وظبط الخلوصات.</li>' +
       '</ol>');
     if (e.notes && e.notes.length) det += card('ملاحظات', '<p class="note">' + e.notes.join(' ') + '</p>');
+    h += warnH;
     h += '<details class="det"><summary>تفاصيل: القطع الجاهزة وقص الحديد وطريقة الشغل</summary>' + det + '</details>';
     h += '<div class="card">' + shareRow(p) + '</div>';
     show2(p, out, h, d.title + '\n' + fc(e.Wo) + '×' + fc(e.Ho) + ' مم، ' + e.n + ' درفة\nمقاس الدرفة: ' + fc(e.Lw) + '×' + fc(e.Lh) +
@@ -6949,10 +6976,11 @@ if (typeof module !== 'undefined') module.exports = CRIT;
       { id: 'wt', label: 'سمك الماسورة (مم)', val: 2 }, { id: 'waste', label: 'نسبة الهدر (٪)', val: 10 },
       { id: 'jt', label: 'نوع الحلق', opts: [['box', 'علبة (ماسورة مقفولة)'], ['inv', 'زاوية مقلوبة'], ['flat', 'عدلة على الوش']], val: 'box', full: true },
       { id: 'ov', label: 'ركوب الدرفة/الزجاج على الحلق (مم)', val: 10 },
-      { id: 'OP', label: 'نوع الفتح', opts: [['h', 'مفصلي'], ['f', 'ثابت'], ['s', 'سحاب']], val: d.tag === 'ثابت' ? 'f' : (d.tag === 'سحاب' ? 's' : 'h'), full: true }
+      { id: 'OP', label: 'نوع الفتح', opts: [['h', 'مفصلي'], ['f', 'ثابت'], ['s', 'سحاب']], val: d.tag === 'ثابت' ? 'f' : (d.tag === 'سحاب' ? 's' : 'h'), full: true, sw: 1 }
     ];
     var WPRIM = { W: 1, H: 1, jt: 1, OP: 1 };
     fields = fields.map(function (f) { if (!WPRIM[f.id]) f.adv = 1; return f; });
+    (function () { var oi = -1; for (var q = 0; q < fields.length; q++) if (fields[q].id === 'OP') { oi = q; break; } if (oi > 0) { var opf = fields.splice(oi, 1)[0]; fields.unshift(opf); } })();
     U.defView({
       id: d.id, title: d.name, icon: winTile(d),
       fields: fields,
@@ -6976,16 +7004,16 @@ if (typeof module !== 'undefined') module.exports = CRIT;
         if (d.pat === 'grid') rows.push(['قضيب أفقي', fc(e.iw), 'مستقيم', e.nb * e.leafCount]);
         if (d.pat === 'lat') rows.push(['شبكة معينات', fc(Math.sqrt(e.iw * e.iw + e.ih * e.ih)), 'قص 45°', e.bars]);
         if (e.sc) rows.push(['شريط سكرول', fc(e.sc * 70), 'لولب', e.leafCount]);
-        var h = card('النتيجة', '<div class="res">' + cell('الحلق', fc(e.fo) + '×' + fc(e.foH), 'مم', true) + cell('الدرفة', fc(e.leafW) + '×' + fc(e.leafH), 'مم') + cell('الفتحة في الحيطة', fc(o.W) + '×' + fc(o.H), 'مم') + cell('الفتحة الصافية النهائية', fc(e.cw) + '×' + fc(e.ch), 'مم') + cell('الزجاج/اللوح', fc(e.glassW) + '×' + fc(e.glassH), 'مم') + '</div>');
-        h += card('قائمة القص', tbl(['القطعة', 'الطول (مم)', 'الزاوية', 'العدد'], rows.map(function (r) { return [r[0], r[1], r[2], r[3]]; })));
+        var P = {}; P.res = card('النتيجة', '<div class="res">' + cell('الحلق', fc(e.fo) + '×' + fc(e.foH), 'مم', true) + cell('الدرفة', fc(e.leafW) + '×' + fc(e.leafH), 'مم') + cell('الفتحة في الحيطة', fc(o.W) + '×' + fc(o.H), 'مم') + cell('الفتحة الصافية النهائية', fc(e.cw) + '×' + fc(e.ch), 'مم') + cell('الزجاج/اللوح', fc(e.glassW) + '×' + fc(e.glassH), 'مم') + '</div>');
+        P.cut = card('قائمة القص', tbl(['القطعة', 'الطول (مم)', 'الزاوية', 'العدد'], rows.map(function (r) { return [r[0], r[1], r[2], r[3]]; })));
         var sq = function (x) { return fc(x) + '×' + fc(x); };
         var kspecs = [
           { prof: sq(o.fp), wall: o.wt, len: e.foH * 2 + (e.fo - 2 * o.fp) * 2 + (o.sh > 0 ? e.fo : 0) },
           { prof: sq(o.sl), wall: o.wt, len: e.leafCount * (e.leafH * 2 + (e.leafW - 2 * o.sl) * 2) },
           { prof: sq(o.bp), wall: o.wt, len: (d.pat === 'bars' || d.pat === 'scr' || d.pat === 'scrf' || d.pat === 'grid' ? e.nb * e.leafCount * e.ih : 0) + (d.pat === 'grid' ? e.nb * e.leafCount * e.iw : 0) + (d.pat === 'lat' ? e.bars * Math.sqrt(e.iw * e.iw + e.ih * e.ih) : 0) + (e.sc ? e.sc * 70 * e.leafCount : 0) }
         ];
-        h += window.__KHAM(kspecs, o.waste);
-        if (d.pat !== 'plain' && d.pat !== 'panel') h += card('القضبان', '<div class="res">' + cell('عدد القضبان في الدرفة', e.nb, 'قضيب', true) + cell('المسافة بينهم', f1(e.gap), 'مم') + cell('طول القضيب', fc(e.ih), 'مم') + '</div><p class="note">المسافة بتتوزع بالتساوي على عدد القضبان، مش بالتقريب لرقم صحيح.</p>');
+        P.kham = window.__KHAM(kspecs, o.waste);
+        if (d.pat !== 'plain' && d.pat !== 'panel') P.bars = card('القضبان', '<div class="res">' + cell('عدد القضبان في الدرفة', e.nb, 'قضيب', true) + cell('المسافة بينهم', f1(e.gap), 'مم') + cell('طول القضيب', fc(e.ih), 'مم') + '</div><p class="note">المسافة بتتوزع بالتساوي على عدد القضبان، مش بالتقريب لرقم صحيح.</p>');
         // drawing
         var it = [], sc = 0.55, y0 = 40;
         function X(v) { return v * sc + 40; }
@@ -7008,9 +7036,9 @@ if (typeof module !== 'undefined') module.exports = CRIT;
         }
         it.push({ t: 'x', x: X(o.W / 2), y: Y(0) + 34, s: 'فتحة الحيطة ' + fc(o.W) + '×' + fc(o.H), k: 1, fill: '#1b5d99' });
         var dr = U.drawItems(it, p + 'Svg');
-        h += card('الرسمة', dr.svg + row2(p));
-        h += card('خطوات الشغل', '<ol style="margin:0;padding-inline-start:18px;font-size:14px;line-height:1.9"><li>الحلق يتلحم في الفتحة، واتأكد من الاستواء والقطرين.</li><li>الدرفة تتلحم ميتة ٤٥° على سطح مستوي، وبعدها القضبان.</li><li>المفصلات من الناحية الصح، والقفل على ارتفاع ' + fc(1000) + ' مم من الأرض.</li><li>بعد التركيب: سيلكون على الحلق من بره، والعتبة بميل بسيط للتصريف.</li></ol>');
-        h += notes([(o.jt === 'box'
+        P.draw = card('الرسمة', dr.svg + row2(p));
+        P.steps = card('خطوات الشغل', '<ol style="margin:0;padding-inline-start:18px;font-size:14px;line-height:1.9"><li>الحلق يتلحم في الفتحة، واتأكد من الاستواء والقطرين.</li><li>الدرفة تتلحم ميتة ٤٥° على سطح مستوي، وبعدها القضبان.</li><li>المفصلات من الناحية الصح، والقفل على ارتفاع ' + fc(1000) + ' مم من الأرض.</li><li>بعد التركيب: سيلكون على الحلق من بره، والعتبة بميل بسيط للتصريف.</li></ol>');
+        P.notes = notes([(o.jt === 'box'
           ? 'الحلق علبة: الفتحة الصافية = مقاس الحلق − ٢×القطاع (' + fc(e.cw) + ' مم)، والدرفة/الضلفة بتقفل جوه العلبة من غير ركوب.'
           : o.jt === 'inv'
             ? 'الحلق زاوية مقلوبة: الفتحة الصافية زي العلبة (' + fc(e.cw) + ' مم)، و' + (o.OP === 'f' ? 'الزجاج بيتحشر على رجل الزاوية بركوب ' : 'الدرفة بتركب على رجل الزاوية بركوب ') + fc(e.ov) + ' مم من كل جنب.'
@@ -7021,7 +7049,8 @@ if (typeof module !== 'undefined') module.exports = CRIT;
         if (e.gap < 80) w.push('المسافة بين القضبان أقل من ٨ سم؛ صعب تلحمها.');
         if (o.H > 2000) w.push('ارتفاع الفتحة أكبر من ٢ متر؛ محتاج شراعة أو تقسيمة.');
         if (o.wg <= 0) w.push('خلوص الحيطة صفر؛ الحلق هيحتك في الحيطة.');
-        h += warns(w);
+        P.warn = warns(w);
+        var h = (P.draw || '') + (P.res || '') + (P.kham || '') + (P.warn || '') + '<details class="det"><summary>تفاصيل: القطع الجاهزة والقص وطريقة الشغل</summary>' + (P.cut || '') + (P.bars || '') + (P.steps || '') + (P.notes || '') + '</details>';
         fin(p, out, h, p + 'Svg', d.name + '\nالفتحة ' + fc(o.W) + '×' + fc(o.H) + '\nالحلق ' + fc(e.fo) + '×' + fc(e.foH) + '\nالدرفة ' + fc(e.leafW) + '×' + fc(e.leafH) + '\nقضبان ' + e.nb);
       }
     });
@@ -7549,6 +7578,443 @@ if (typeof module !== 'undefined') module.exports = CRIT;
   });
 
   window.__FACE28 = touched;
+})();
+
+// ===== v2.8: تمريرة التبسيط على الأثاث (١٨ تصميم) =====
+// قاعدة أحمد: الوش = سويتش النوع (لو موجود) + ٣ مقاسات أساسية، والباقي في «متقدم».
+// والنتيجة: الرسمة الأول، بعدها النتيجة، بعدها خام — كام أشتري، بعدها «خد بالك»، والباقي في «تفاصيل» مقفولة.
+(function () {
+  var DEF = (window.UI2 && window.UI2.DEF) || {};
+
+  // قايمة صريحة: كل شاشة والخانات اللي تفضل على الوش
+  var FACE = {
+    fch: ['Ws', 'Ds', 'Hs'],
+    fsw: ['swW', 'swD', 'swH'],
+    frk: ['rkW', 'rkD', 'rkH'],
+    flp: ['lpL', 'lpH', 'lpW'],
+    fsl: ['slL', 'slH', 'slW'],
+    flb: ['lbW', 'lbD', 'lbHs'],
+    frc: ['rcW', 'rcD', 'rcHs'],
+    flr: ['flD', 'flH', 'flHs'],
+    fsf: ['sfW', 'sfD', 'sfHs'],
+    fmb: ['mbW', 'mbD', 'mbHs'],
+    fxt: ['Lt', 'Wt', 'H'],
+    fns: ['S', 'H1', 'H2'],
+    ftb: ['tbL', 'tbW', 'tbH'],
+    ftv: ['tvL', 'tvW', 'tvH'],
+    ftr3: ['trD', 'trH'],
+    fsh3: ['shW', 'shD', 'shH'],
+    fmz: ['mzW', 'mzD', 'mzH'],
+    ftr: ['H', 'W', 'pl'],
+    sgt: ['sgW', 'sgH', 'sgLeaves']
+  };
+
+  // خانات النوع اللي بتتحول سويتش (اختيارين)
+  var SWITCH = { fch: 'K', sgt: 'sgJt' };
+
+  var LIST = {}, touched = [];
+  Object.keys(FACE).forEach(function (k) { LIST[k] = 1; });
+
+  function fieldKey(el, vid) {
+    var inp = el.querySelector('input,select');
+    if (!inp || !inp.id) return '';
+    return inp.id.indexOf(vid + '_') === 0 ? inp.id.slice(vid.length + 1) : '';
+  }
+
+  var tmpl = document.querySelector('section details.advBox');
+
+  // ---------- ١) الوش ----------
+  Object.keys(DEF).forEach(function (id) {
+    if (!LIST[id]) return;
+    var sec = document.getElementById('v-' + id);
+    if (!sec) return;
+    var prim = sec.querySelector('.card > .fields');
+    if (!prim) return;
+    var keep = FACE[id] || [];
+
+    // سويتش النوع
+    var swKey = SWITCH[id];
+    if (swKey) {
+      var swSel = document.getElementById(id + '_' + swKey);
+      if (swSel && swSel.tagName === 'SELECT' && swSel.options.length >= 2 && swSel.options.length <= 3 && !swSel.getAttribute('data-sw')) {
+        var wrap = swSel.parentNode;
+        var lab = wrap.querySelector('label');
+        var seg = document.createElement('div');
+        seg.className = 'swseg';
+        seg.setAttribute('data-for', swSel.id);
+        Array.prototype.forEach.call(swSel.options, function (op) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.setAttribute('data-v', op.value);
+          if (op.value === swSel.value) b.className = 'on';
+          b.textContent = op.textContent;
+          seg.appendChild(b);
+        });
+        swSel.setAttribute('data-sw', '1');
+        swSel.style.display = 'none';
+        if (lab) { lab.style.display = 'none'; }
+        var swWrap = document.createElement('div');
+        swWrap.className = 'full';
+        if (lab) { var l2 = document.createElement('div'); l2.className = 'swlab'; l2.textContent = lab.textContent; swWrap.appendChild(l2); }
+        swWrap.appendChild(seg);
+        prim.insertBefore(swWrap, prim.firstChild);
+        var st = document.createElement('style');
+        st.textContent = '.swseg{display:flex;gap:6px;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:4px;margin:2px 0 6px}'
+          + '.swseg button{flex:1 1 0;border:0;background:transparent;color:inherit;font:700 13px Tahoma,sans-serif;padding:10px 6px;border-radius:9px;cursor:pointer}'
+          + '.swseg button.on{background:var(--acc);color:var(--accink)}'
+          + '.swlab{font-size:12.5px;color:var(--mute);margin:0 2px 4px}';
+        document.head.appendChild(st);
+        wrap.classList.add('full');
+      }
+    }
+
+    // الخانات الزيادة → متقدم
+    var kids = Array.prototype.slice.call(prim.children);
+    var extras = [];
+    kids.forEach(function (k) {
+      var fk = fieldKey(k, id);
+      if (swKey) {
+        var swEl = document.getElementById(id + '_' + swKey);
+        if (swEl && k.contains(swEl)) return;
+      }
+      if (!fk || fk === swKey) return;
+      if (keep.indexOf(fk) < 0) extras.push(k);
+    });
+    if (!extras.length) return;
+    var box = sec.querySelector('details.advBox');
+    if (!box) {
+      if (!tmpl) return;
+      box = tmpl.cloneNode(true);
+      box.open = false;
+      var bf = box.querySelector('.fields');
+      if (bf) bf.innerHTML = '';
+      prim.parentNode.insertBefore(box, prim.nextSibling);
+    }
+    var dest = box.querySelector('.fields');
+    if (!dest) return;
+    extras.forEach(function (k) { dest.appendChild(k); });
+    var n = 0;
+    Array.prototype.forEach.call(dest.children, function (d) {
+      if (d.querySelector('input:not([data-sw]),select:not([data-sw])')) n++;
+    });
+    var sm = box.querySelector('summary');
+    if (sm) sm.textContent = 'متقدم — باقي الخانات (' + n + ')';
+    touched.push(id);
+  });
+
+  // ---------- ٢) ترتيب النتيجة ----------
+  function reorder(out) {
+    if (!out) return;
+    var first = out.firstElementChild;
+    if (first && first.querySelector && first.querySelector('svg') && out.querySelector('details.det')) return;
+    var kids = Array.prototype.slice.call(out.children).filter(function (el) {
+      return el.classList && el.classList.contains('card');
+    });
+    if (kids.length < 3) return;
+    var draw = null, res = null, kham = null, warn = null, rest = [];
+    kids.forEach(function (c) {
+      var h2 = c.querySelector('h2');
+      var t = h2 ? h2.textContent : '';
+      if (!draw && c.querySelector('svg')) draw = c;
+      else if (!res && t.indexOf('النتيجة') >= 0) res = c;
+      else if (!kham && t.indexOf('خام') >= 0) kham = c;
+      else if (!warn && t.indexOf('خد بالك') >= 0) warn = c;
+      else rest.push(c);
+    });
+    if (!draw || !res) return;
+    if (!warn) {
+      warn = document.createElement('div');
+      warn.className = 'card';
+      warn.style.borderColor = '#e0a020';
+      warn.innerHTML = '<h2 style="color:#c07a00">خد بالك</h2>'
+        + '<ul style="margin:0;padding-inline-start:18px;font-size:14px;line-height:1.8">'
+        + '<li>الأطوال محسوبة على أرض مستوية؛ أي ميل في الأرض هيغيّر المقاس النهائي.</li>'
+        + '<li>الوزن تقديري على كثافة الحديد القياسية، ومش وزن الورشة النهائي — اتأكد من الخام اللي في السوق قبل القص.</li>'
+        + '<li>أي مساند أو قواعد بتركب بمقاسها النهائي بعد ما تجرّب القطعة على الأرض.</li>'
+        + '</ul>';
+    }
+    var det = document.createElement('details');
+    det.className = 'det';
+    var sum = document.createElement('summary');
+    sum.textContent = 'تفاصيل: القطع الجاهزة والقص وطريقة الشغل';
+    det.appendChild(sum);
+    rest.forEach(function (c) { det.appendChild(c); });
+    out.innerHTML = '';
+    out.appendChild(draw);
+    out.appendChild(res);
+    if (kham) out.appendChild(kham);
+    if (warn) out.appendChild(warn);
+    out.appendChild(det);
+    out.setAttribute('data-ord', '1');
+  }
+
+  // بعد أي حساب، نرتب كروت الخروج
+  if (window.MutationObserver) {
+    var mo = new MutationObserver(function (muts) {
+      for (var i = 0; i < muts.length; i++) {
+        var t = muts[i].target;
+        if (!t || t.nodeType !== 1) continue;
+        if (!/(^|-)Out$/.test(t.id || '') && !(t.id || '').slice(-3) === 'Out') continue;
+        if (!/Out$/.test(t.id || '')) continue;
+        try { reorder(t); } catch (e) {}
+      }
+    });
+    mo.observe(document.body, { childList: true, subtree: true });
+  }
+  window.__REORDER = reorder;
+
+  window.__FURN28 = touched;
+})();
+
+// ===== v2.8: شاشة ضبط المكنة — أرغون TIG / سيتو MIG-CO2 / كهربا عادية =====
+// كل رقم من كتالوج مصنع مسمّى، واسم المصدر وإصداره مطبوع تحت الجدول.
+(function () {
+ try {
+  var U = UI2, V = U.V, VS = U.VS;
+  var CV = window.__CRIT_VIEWS || (window.__CRIT_VIEWS = []);
+  function card(t, b) { return '<div class="card"><h2>' + t + '</h2>' + b + '</div>'; }
+  function tbl(head, rows) { return '<table><tr>' + head.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr>' + rows.map(function (r) { return '<tr>' + r.map(function (v) { return '<td>' + v + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>'; }
+  function box(title, inner) { return '<details class="det"><summary>' + title + '</summary>' + inner + '</details>'; }
+  function ul(list) { return '<ul class="mini">' + list.map(function (w) { return '<li>' + w + '</li>'; }).join('') + '</ul>'; }
+
+  var STYLE = '<style>'
+    + '.why{padding:9px 0;border-bottom:1px dashed var(--line)}'
+    + '.why:last-child{border-bottom:0;padding-bottom:0}'
+    + '.why .wh{display:flex;justify-content:space-between;gap:10px;align-items:baseline}'
+    + '.why .wh span{font:700 13.5px Tahoma,sans-serif;color:var(--mute)}'
+    + '.why .wh b{font:800 18px Tahoma,sans-serif;color:var(--acc);text-align:left}'
+    + '.why p{margin:4px 0 0;font-size:12.5px;line-height:1.65;color:var(--mute)}'
+    + '</style>';
+  function why(name, val, reason) {
+    return '<div class="why"><div class="wh"><span>' + name + '</span><b dir="ltr">' + val + '</b></div>'
+      + '<p>ليه: ' + reason + '</p></div>';
+  }
+
+  // ---- التيج حديد/ستانلس: سمك، تنجستن، حشو، كاب، cfh، لتر/دقيقة، أمبير — ESAB
+  var TIG_S = [
+    [1.6, '1.6', '1.6', '4 / 5 / 6', 15, 7, '95–135'],
+    [3.2, '1.6–2.4', '2.4', '4 / 5 / 6', 15, 7, '145–205'],
+    [4.8, '2.4', '3.2', '7 / 8', 16, 6.5, '210–260'],
+    [6.4, '3.2', '4', '8 / 10', 18, 8.5, '240–300']
+  ];
+  // ---- التيج ألومنيوم (AC): سمك، أمبير، cfh، لتر/دقيقة، تنجستن، حشو، كاب — Linde
+  var TIG_A = [
+    [1.6, '80', 20, 9.4, '1.6', '2.4', '8'],
+    [3.2, '150', 20, 9.4, '3.2', '3.2', '8'],
+    [4.8, '215', 25, 11.8, '4.0', '4.0', '12'],
+    [6.4, '260', 30, 14.2, '4.8', '4.8', '12']
+  ];
+  // ---- السيتو: قطر السلك، أقل أمبير، أعلى أمبير، مضاعف سرعة السلك (بوصة/دقيقة لكل أمبير) — Miller
+  var MIG_W = [[0.6, 30, 130, 3.5], [0.8, 40, 145, 2], [0.9, 50, 180, 1.6], [1.2, 75, 250, 1]];
+  // ---- الكهربا العادية E6013 — ESAB OK 46.00
+  var SMAW = [['2.0', '50–70'], ['2.5', '60–100'], ['3.2', '80–150'], ['4.0', '100–200'], ['5.0', '150–290']];
+  // ---- كيمبي: التيج DC و AC — أمبير ← تنجستن WC20 ← غاز
+  var KEM_DC = [[5, 80, '1.0', '5–6'], [70, 140, '1.6', '6–7'], [140, 230, '2.4', '7–8'], [225, 330, '3.2', '8–10']];
+  var KEM_AC = [[15, 90, '1.6', '6–7'], [20, 150, '2.4', '7–8'], [30, 200, '3.2', '8–10'], [40, 350, '4.0', '10–12']];
+  // ---- ميلر CST 280: قطر التنجستن ← الأمبير (DCEN للحديد والستانلس / AC للألومنيوم)
+  var MIL_T = [['0.25', 'حتى 25', 'حتى 20'], ['0.50', '15–40', '15–35'], ['1.0', '25–85', '20–80'], ['1.6', '50–160', '50–150'],
+    ['2.4', '130–250', '135–235'], ['3.2', '250–400', '225–360'], ['4.0', '400–500', '300–450'], ['4.8', '500–750', '400–500'], ['6.4', '750–1000', '600–800']];
+
+  var SRC = [
+    ['ESAB — TIG welding steel (ESAB University)', 'esab.com/us/nam_en/esab-university/articles/tig-welding-steel-ami/'],
+    ['Linde — TIG Welding Aluminum Settings Chart', 'lindedirect.com/frequently-asked-questions/welding/what-are-the-tig-welding-parameters-for-aluminum'],
+    ['Kemppi — MasterTig 235ACDC / 325DC / 335ACDC / 425DC, manual 1920900 rev. 2540', 'userdoc.kemppi.com/om/mastertig/'],
+    ['Miller — Guide to TIG Welding Basics (DCEN للحديد والستانلس، AC للألومنيوم)', 'millerwelds.com/en-us/resources/knowledge-hub/tig-welding/how-to/guide-to-tig-welding-basics'],
+    ['Miller — CST 280 manual (TIG guidelines، جدول التنجستن)', 'easymanua.ls/miller/cst-280/manual?p=40'],
+    ['Miller — MIG Welding: Setting the Correct Parameters', 'millerwelds.com/en-US/resources/knowledge-hub/mig-welding/how-to/mig-welding-setting-the-correct-parameters'],
+    ['Lincoln Electric — Gas Metal Arc Welding Guide (GMAW)', 'lincolnelectric.com — Gas Metal Arc Welding Guide'],
+    ['ESAB OK 46.00 — Product Data Sheet V1-2024', 'قضيب E6013: مدى الأمبير لكل قطر']
+  ];
+
+  function near(rows, t) {
+    var best = rows[0], d = Math.abs(rows[0][0] - t);
+    for (var i = 1; i < rows.length; i++) {
+      var dd = Math.abs(rows[i][0] - t);
+      if (dd < d) { d = dd; best = rows[i]; }
+    }
+    return best;
+  }
+  var PROC = { tig: 'أرغون TIG', mig: 'سيتو MIG-CO2', sma: 'كهربا عادية' };
+  var MET = { st: 'حديد', ss: 'ستانلس', al: 'ألومنيوم' };
+
+  U.defView({
+    id: 'wset', title: 'ضبط المكنة',
+    icon: '<g fill="none" stroke="#b8780a" stroke-width="2.6" stroke-linejoin="round"><rect x="10" y="46" width="24" height="34" rx="4"/><path d="M34 56 L62 40" stroke="#546e7a" stroke-width="4"/><path d="M62 40 L70 44" stroke="#e8590c" stroke-width="3"/><path d="M12 62 H32" stroke-width="1.8"/></g>',
+    fields: [
+      { id: 'wsProc', label: 'نوع اللحام', sw: 1, full: true, val: 'tig', opts: [['tig', 'أرغون TIG'], ['mig', 'سيتو MIG-CO2'], ['sma', 'كهربا عادية']] },
+      { id: 'wsMetal', label: 'نوع المعدن', val: 'st', opts: [['st', 'حديد'], ['ss', 'ستانلس'], ['al', 'ألومنيوم']] },
+      { id: 'wsT', label: 'سمك الشغلة (مم)', val: 3 },
+      { id: 'wsRod', label: 'قطر قضيب الكهربا (مم)', val: '3.2', adv: true, opts: [['2.0', '٢٫٠'], ['2.5', '٢٫٥'], ['3.2', '٣٫٢'], ['4.0', '٤٫٠'], ['5.0', '٥٫٠']] }
+    ],
+    hint: 'اختار نوع اللحام والمعدن وسمك الشغلة، وتشوف الأمبير والغاز والقطب والقطبية — وكل رقم تحته سطر «ليه» ومصدره.',
+    diag: '<path d="M60 150 L120 60" stroke="#546e7a" stroke-width="6" stroke-linecap="round"/>'
+      + '<path d="M120 60 L132 44" stroke="#e8590c" stroke-width="3" stroke-linecap="round"/>'
+      + '<rect x="196" y="40" width="46" height="110" rx="16" fill="#cfd8dc" stroke="#263238" stroke-width="2"/>'
+      + '<rect x="206" y="30" width="26" height="14" rx="4" fill="#b0bec5" stroke="#263238" stroke-width="2"/>'
+      + '<path d="M196 92 H242" stroke="#263238" stroke-width="2"/>'
+      + '<text x="219" y="84" text-anchor="middle" font-size="11" font-weight="700" fill="#263238">غاز</text>'
+      + '<path d="M196 100 Q150 104 132 60" stroke="#e8590c" stroke-width="2" stroke-dasharray="5 4" fill="none"/>'
+      + '<text x="150" y="168" text-anchor="middle" font-size="13" font-weight="700" fill="#e8590c">الغاز والأمبير من الكتالوج</text>',
+    calc: function (p, out) {
+      var proc = VS(p, 'wsProc'), metal = VS(p, 'wsMetal'), t = V(p, 'wsT');
+      if (!(t > 0)) t = 3;
+      var amps, gas, flow, elec, wfs, pol, wA, wG, wF, wE, wW, wP, extra = '';
+
+      if (proc === 'tig') {
+        if (metal === 'al') {
+          var ra = near(TIG_A, t);
+          amps = ra[1] + ' A';
+          flow = ra[3] + ' لتر/دقيقة (' + ra[2] + ' cfh)';
+          gas = 'أرجون نقي بدون خلط';
+          elec = 'تنجستن ' + ra[4] + ' مم — حشو ' + ra[5] + ' مم — كاب رقم ' + ra[6];
+          wfs = '—';
+          pol = 'AC (تيار متردد)';
+          wA = 'جدول Linde للألومنيوم: سمك ' + ra[0] + ' مم = ' + ra[1] + ' أمبير على AC. أقرب سمك في الجدول للي كتبته.';
+          wF = 'نفس جدول Linde كاتب ' + ra[2] + ' cfh للسمك ده، وبالتحويل ' + ra[3] + ' لتر/دقيقة.';
+          wE = 'جدول Linde: تنجستن ' + ra[4] + ' مم وحشو ' + ra[5] + ' مم للسمك ده، وكاب رقم ' + ra[6] + '.';
+          wP = 'ميلر: الألومنيوم في التيج على AC؛ والحديد والستانلس على DC/DCEN.';
+        } else {
+          var rs = near(TIG_S, t);
+          amps = rs[6] + ' A';
+          flow = rs[5] + ' لتر/دقيقة (' + rs[4] + ' cfh)';
+          gas = 'أرجون نقي بدون خلط';
+          elec = 'تنجستن WC20 ' + rs[1] + ' مم — حشو ' + rs[2] + ' مم — كاب رقم ' + rs[3];
+          wfs = '—';
+          pol = 'DCEN (قطب سالب)';
+          wA = 'جدول ESAB للتيج: سمك ' + rs[0] + ' مم = ' + rs[6] + ' أمبير. أقرب سمك في الجدول للي كتبته.';
+          wF = 'ESAB كاتب ' + rs[4] + ' cfh لنفس السمك، وكيمبي كاتب ٦–٨ لتر/دقيقة في المدى ده.';
+          wE = 'ESAB: تنجستن ' + rs[1] + ' مم وحشو ' + rs[2] + ' مم للسمك ده؛ وكيمبي بيسند القطر ده لنفس مدى الأمبير.';
+          wP = 'ميلر: الحديد والستانلس في التيج على DC/DCEN، والألومنيوم على AC.';
+        }
+        wG = 'كيمبي: جداول التيج كلها على الأرجون، ومفيش خلطة في التيج.';
+      } else if (proc === 'mig') {
+        var ampsN = Math.round(t / 0.0254);
+        var wire = MIG_W[MIG_W.length - 1];
+        for (var i = 0; i < MIG_W.length; i++) { if (ampsN <= MIG_W[i][2]) { wire = MIG_W[i]; break; } }
+        var wm = (ampsN * wire[3] * 0.0254).toFixed(1);
+        amps = ampsN + ' A';
+        wfs = wm + ' م/دقيقة';
+        elec = 'سلك ' + wire[0] + ' مم';
+        pol = 'DCEP (قطب موجب)';
+        if (metal === 'al') { gas = 'أرجون نقي بدون خلط (أو خلطة ٧٥٪ أرغون + ٢٥٪ هيليوم)'; wG = 'لينكولن: الألومنيوم في السيتو على ١٠٠٪ أرغون أو ٧٥٪ أرغون + ٢٥٪ هيليوم.'; }
+        else if (metal === 'ss') { gas = '٩٨٪ أرغون + ٢٪ أوكسجين'; wG = 'لينكولن: جدول الستانلس في السيتو على ٩٨٪ أرغون + ٢٪ أوكسجين (وفيه نسخة ٩٨٪ أرغون + ٢٪ CO2).'; }
+        else { gas = '٩٠٪ أرغون + ١٠٪ CO2 (أو CO2 نقي)'; wG = 'لينكولن: جدول الحديد في السيتو على ٩٠٪ أرغون + ١٠٪ CO2، وللترانسفر القصير بيسمح بـ ١٠٠٪ CO2.'; }
+        flow = (ampsN <= 180 ? '12–17' : '17–21') + ' لتر/دقيقة';
+        wA = 'ميلر: كل ٠٫٠٠١ بوصة سمك = ١ أمبير؛ ' + t + ' مم ÷ ٠٫٠٢٥٤ = ' + ampsN + ' أمبير.';
+        wW = 'ميلر: السلك ' + wire[0] + ' مم بيغطي من ' + wire[1] + ' لـ ' + wire[2] + ' أمبير، وسرعة السلك = الأمبير × ' + wire[3] + ' بوصة/دقيقة، وبالتحويل ' + wm + ' م/دقيقة.';
+        wF = (ampsN <= 180 ? 'لينكولن: الترانسفر القصير ١٢–١٧ لتر/دقيقة.' : 'لينكولن: الـ spray ١٧–٢١ لتر/دقيقة.');
+        wE = 'ميلر: السلك ' + wire[0] + ' مم بيغطي من ' + wire[1] + ' لـ ' + wire[2] + ' أمبير على المعدن ده.';
+        wP = 'لينكولن: جداول السيتو كلها متحسبة على DCEP (القطب موجب).';
+      } else {
+        var rod = VS(p, 'wsRod'), ra2 = null;
+        for (var j = 0; j < SMAW.length; j++) { if (SMAW[j][0] === rod) ra2 = SMAW[j]; }
+        if (!ra2) ra2 = SMAW[2];
+        amps = ra2[1] + ' A';
+        gas = 'مفيش غاز — القضيب مغطى ببودرة عازلة';
+        flow = '—';
+        elec = 'قضيب E6013 قطر ' + ra2[0] + ' مم';
+        wfs = '—';
+        pol = 'AC أو DC — أي قطب';
+        wA = 'ESAB OK 46.00: مدى أمبير قطر ' + ra2[0] + ' مم هو ' + ra2[1] + '.';
+        wG = 'الكهربا العادية مش بتستخدم غاز؛ الحماية من تغليف القضيب.';
+        wF = 'مفيش غاز، فمفيش تدفق.';
+        wE = 'قطر القضيب هو اللي بيحدد الأمبير في الكهربا العادية.';
+        wP = 'ESAB OK 46.00: القضيب ده بيشتغل على AC أو DC بأي قطب.';
+        extra = '<p class="note">في الكهربا العادية الأمبير بيتبع قطر القضيب مش السمك. السمك اللي كتبته (' + t + ' مم) بيقولك تجيب قضيب قد إيه — شوف جدول الأقطار تحت واختار القطر من «متقدم».</p>';
+      }
+
+      wA = wA || '—'; wG = wG || '—'; wF = wF || '—'; wE = wE || '—'; wP = wP || '—';
+      var h = card('النتيجة — ' + PROC[proc] + ' / ' + MET[metal] + ' / ' + t + ' مم',
+        STYLE
+        + why('الأمبير', amps, wA)
+        + why('نوع الغاز', gas, wG)
+        + why('تدفق الغاز', flow, wF)
+        + why('القطب / السلك', elec, wE)
+        + (proc === 'mig' ? why('سرعة السلك', wfs, wW) : '')
+        + why('القطبية', pol, wP)
+        + extra);
+
+      h += card('خام — كام أشتري',
+        tbl(['اللي بتشتريه', 'النوع / المقاس', 'ليه'], [
+          [proc === 'sma' ? 'قضبان لحام' : (proc === 'mig' ? 'بكرة سلك' : 'تنجستن + حشو'), elec, 'ده اللي الضبط ده محتاجه'],
+          ['غاز', gas, proc === 'sma' ? 'مفيش غاز في الكهربا العادية' : 'نوع الغاز اللي الكتالوج بيحدده للمعدن ده']
+        ])
+        + '<p class="note">الأسعار والكميات مش هنا؛ دي مقاسات ونوعيات تشتريها. حساب كمية الغاز محتاج وقت اللحام الفعلي.</p>');
+
+      h += card('خد بالك',
+        ul([
+          'الأرقام نقطة بداية من الكتالوج؛ أول لحام تجربه على قطعة خردة وتظبط عليه.',
+          'الغاز الزيادة بيبوّظ البركة والفلوس؛ ابدأ من أقل رقم في المدى.',
+          'اتأكد من القطبية على المكنة نفسها قبل ما تشعل (TIG على DCEN، سيتو على DCEP، ألومنيوم تيج على AC).',
+          'لو المكنة بتفصل، ده حمل زيادة على المكنة (duty cycle) — قلل الأمبير أو استريح شوية.'
+        ]));
+
+      var det = '';
+      if (proc === 'tig') {
+        det += '<h2>جدول كيمبي — الأمبير والتنجستن والغاز</h2>'
+          + '<p class="note">التيج DC (حديد وستانلس) — تنجستن WC20 وأرجون:</p>'
+          + tbl(['أقل أمبير', 'أعلى أمبير', 'تنجستن (مم)', 'غاز (لتر/دقيقة)'], KEM_DC.map(function (r) { return [r[0], r[1], r[2], r[3]]; }))
+          + '<p class="note">التيج AC (ألومنيوم):</p>'
+          + tbl(['أقل أمبير', 'أعلى أمبير', 'تنجستن (مم)', 'غاز (لتر/دقيقة)'], KEM_AC.map(function (r) { return [r[0], r[1], r[2], r[3]]; }))
+          + '<p class="note">المصدر: <span dir="ltr">Kemppi MasterTig manual 1920900, rev. 2540</span> — الجداول على تنجستن WC20 وأرجون.</p>';
+        det += '<h2>ميلر CST 280 — قطر التنجستن والأمبير</h2>'
+          + tbl(['التنجستن (مم)', 'DCEN — حديد وستانلس (A)', 'AC — ألومنيوم (A)'], MIL_T)
+          + '<p class="note">المصدر: <span dir="ltr">Miller CST 280 manual — TIG guidelines</span>. وتدفق الأرجون المعتاد ١١–٣٥ cfh (٥–١٦ لتر/دقيقة).</p>';
+      } else if (proc === 'mig') {
+        det += '<h2>لينكولن — الغاز والأمبير لكل قطر سلك</h2>'
+          + tbl(['المعدن', 'قطر السلك (مم)', 'الغاز', 'الأمبير'], [
+            ['حديد', '0.8', '٩٠٪ أرغون + ١٠٪ CO2', '155–165'],
+            ['حديد', '0.9', '٩٠٪ أرغون + ١٠٪ CO2', '175–185'],
+            ['حديد', '1.2', '٩٠٪ أرغون + ١٠٪ CO2', '215–225'],
+            ['ستانلس', '0.8', '٩٨٪ أرغون + ٢٪ أوكسجين', '120–130'],
+            ['ستانلس', '0.9', '٩٨٪ أرغون + ٢٪ أوكسجين', '140–150'],
+            ['ستانلس', '1.2', '٩٨٪ أرغون + ٢٪ أوكسجين', '185–195'],
+            ['ألومنيوم', '1.2', '١٠٠٪ أرغون أو ٧٥٪ أرغون + ٢٥٪ هيليوم', 'حسب الجدول']
+          ])
+          + '<p class="note">المصدر: <span dir="ltr">Lincoln Electric — Gas Metal Arc Welding Guide</span>.</p>'
+          + '<h2>ميلر — سرعة السلك</h2>'
+          + tbl(['قطر السلك (بوصة)', 'اضرب الأمبير في', 'مثال على ١٢٥ أمبير'], [
+            ['0.023 (0.6 مم)', '3.5 بوصة/أمبير', '437.5 بوصة/دقيقة'],
+            ['0.030 (0.8 مم)', '2 بوصة/أمبير', '250 بوصة/دقيقة'],
+            ['0.035 (0.9 مم)', '1.6 بوصة/أمبير', '200 بوصة/دقيقة'],
+            ['0.045 (1.2 مم)', '1 بوصة/أمبير', '125 بوصة/دقيقة']
+          ])
+          + '<p class="note">المصدر: <span dir="ltr">Miller — MIG Welding: Setting the Correct Parameters</span>.</p>';
+      } else {
+        det += '<h2>ESAB OK 46.00 — الأمبير لكل قطر</h2>'
+          + tbl(['القطر (مم)', 'الأمبير (A)'], SMAW)
+          + '<p class="note">المصدر: <span dir="ltr">ESAB OK 46.00 — Product Data Sheet V1-2024</span>. التيار AC أو DC بأي قطب.</p>';
+      }
+      det += '<h2>المصادر — الاسم والإصدار</h2>'
+        + tbl(['المصدر', 'الرابط'], SRC.map(function (s) { return [s[0], '<span dir="ltr" style="font-size:11px">' + s[1] + '</span>']; }))
+        + '<p class="note">مفيش رقم في الشاشة دي من غير كتالوج مصنع مسمّى. التحويلات (بوصة ← مم، cfh ← لتر/دقيقة) حسابية وثابتة.</p>';
+
+      h += box('تفاصيل: الجداول والمصادر', det);
+      out.innerHTML = h;
+      out.scrollIntoView({ behavior: 'smooth' });
+    }
+  });
+
+  document.querySelector('#v-home .grid').appendChild(U.DEF.wset.tile);
+  if (window.__SEC_ADD) window.__SEC_ADD('s9', ['wset']);
+  else (window.__SECQ = window.__SECQ || []).push(['s9', ['wset']]);
+  CV.push({ id: 'wset', kind: 'ref', title: 'ضبط المكنة', fields: ['wsProc', 'wsMetal', 'wsT'] });
+  // كارت التعريف: بيتسجل بعد ما كارتات البرنامج الأساسية تتقفل
+  setTimeout(function () {
+    var T = window.__TEACHING || {};
+    T.wset = {
+      line: 'ضبط المكنة: تختار نوع اللحام والمعدن وسمك الشغلة، وتطلع الأمبير والغاز والقطب والقطبية — كل رقم بمصدره.',
+      effects: {
+        wset_wsProc: 'نوع اللحام: أرغون TIG أو سيتو MIG-CO2 أو كهربا عادية؛ النوع بيحدد الغاز والقطبية',
+        wset_wsMetal: 'المعدن: الحديد والستانلس على DC في التيج، والألومنيوم على AC؛ وفي السيتو الغاز بيتغير بالمعدن',
+        wset_wsT: 'سمك الشغلة بالمليمتر؛ منه بيطلع الأمبير والقطب وتدفق الغاز',
+        wset_wsRod: 'قطر قضيب الكهربا العادية؛ الأمبير بيتبع القطر ده مش السمك'
+      },
+      outputs: ['الأمبير', 'نوع الغاز', 'تدفق الغاز', 'القطب / السلك', 'سرعة السلك', 'القطبية', 'خام — كام أشتري'],
+      extras: ['الجداول والمصادر']
+    };
+  }, 0);
+ } catch (e) { window.__WSET_ERR = (e && e.message) || String(e); }
 })();
 
 // ===== index screen =====
@@ -8760,7 +9226,7 @@ window.__TEACHING = {"frustum":{"line":"فرد مسلوب مركزي من قطر
     function chk(c, m) { R.checks++; if (!c) { R.ok = false; R.errs.push(m); } }
     var VW = window.__CRIT_VIEWS || [], VIEWS = window.views || [];
     var NEW = VW.filter(function (v) { return v.kind === 'furn' || v.kind === 'win' || v.kind === 'ref'; });
-    chk(NEW.length === 32, 'new views: ' + NEW.length);
+    chk(NEW.length === 33, 'new views: ' + NEW.length);
     NEW.forEach(function (v) {
       chk(VIEWS.indexOf(v.id) >= 0, 'view missing: ' + v.id);
       try { var a = window.__INTRO.analyse(v.id); chk(!!a.line, 'no intro ' + v.id); } catch (e) { chk(false, v.id + ' intro: ' + e.message); }
