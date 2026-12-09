@@ -7775,6 +7775,7 @@ if (typeof module !== 'undefined') module.exports = CRIT;
   function card(t, b) { return '<div class="card"><h2>' + t + '</h2>' + b + '</div>'; }
   function tbl(head, rows) { return '<table><tr>' + head.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr>' + rows.map(function (r) { return '<tr>' + r.map(function (v) { return '<td>' + v + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>'; }
   function box(title, inner) { return '<details class="det"><summary>' + title + '</summary>' + inner + '</details>'; }
+  function f1(x) { return (Math.round(x * 10) / 10).toString(); }
   function ul(list) { return '<ul class="mini">' + list.map(function (w) { return '<li>' + w + '</li>'; }).join('') + '</ul>'; }
 
   var STYLE = '<style>'
@@ -7844,7 +7845,10 @@ if (typeof module !== 'undefined') module.exports = CRIT;
       { id: 'wsProc', label: 'نوع اللحام', sw: 1, full: true, val: 'tig', opts: [['tig', 'أرغون TIG'], ['mig', 'سيتو MIG-CO2'], ['sma', 'كهربا عادية']] },
       { id: 'wsMetal', label: 'نوع المعدن', val: 'st', opts: [['st', 'حديد'], ['ss', 'ستانلس'], ['al', 'ألومنيوم']] },
       { id: 'wsT', label: 'سمك الشغلة (مم)', val: 3 },
-      { id: 'wsRod', label: 'قطر قضيب الكهربا (مم)', val: '3.2', adv: true, opts: [['2.0', '٢٫٠'], ['2.5', '٢٫٥'], ['3.2', '٣٫٢'], ['4.0', '٤٫٠'], ['5.0', '٥٫٠']] }
+      { id: 'wsRod', label: 'قطر قضيب الكهربا (مم)', val: '3.2', adv: true, opts: [['2.0', '٢٫٠'], ['2.5', '٢٫٥'], ['3.2', '٣٫٢'], ['4.0', '٤٫٠'], ['5.0', '٥٫٠']] },
+      { id: 'wsTime', label: 'وقت اللحام الفعلي (دقيقة)', val: 10, adv: true },
+      { id: 'wsCyl', label: 'حجم الأسطوانة (لتر)', val: 10, adv: true },
+      { id: 'wsPress', label: 'ضغط الأسطوانة (بار) — زي ما هو مكتوب عليها', val: 150, adv: true }
     ],
     hint: 'اختار نوع اللحام والمعدن وسمك الشغلة، وتشوف الأمبير والغاز والقطب والقطبية — وكل رقم تحته سطر «ليه» ومصدره.',
     diag: '<path d="M60 150 L120 60" stroke="#546e7a" stroke-width="6" stroke-linecap="round"/>'
@@ -7858,7 +7862,7 @@ if (typeof module !== 'undefined') module.exports = CRIT;
     calc: function (p, out) {
       var proc = VS(p, 'wsProc'), metal = VS(p, 'wsMetal'), t = V(p, 'wsT');
       if (!(t > 0)) t = 3;
-      var amps, gas, flow, elec, wfs, pol, wA, wG, wF, wE, wW, wP, extra = '';
+      var amps, gas, flow, elec, wfs, pol, wA, wG, wF, wE, wW, wP, extra = '', flowN = 0;
 
       if (proc === 'tig') {
         if (metal === 'al') {
@@ -7873,6 +7877,7 @@ if (typeof module !== 'undefined') module.exports = CRIT;
           wF = 'نفس جدول Linde كاتب ' + ra[2] + ' cfh للسمك ده، وبالتحويل ' + ra[3] + ' لتر/دقيقة.';
           wE = 'جدول Linde: تنجستن ' + ra[4] + ' مم وحشو ' + ra[5] + ' مم للسمك ده، وكاب رقم ' + ra[6] + '.';
           wP = 'ميلر: الألومنيوم في التيج على AC؛ والحديد والستانلس على DC/DCEN.';
+          flowN = Number(ra[3]);
         } else {
           var rs = near(TIG_S, t);
           amps = rs[6] + ' A';
@@ -7885,6 +7890,8 @@ if (typeof module !== 'undefined') module.exports = CRIT;
           wF = 'ESAB كاتب ' + rs[4] + ' cfh لنفس السمك، وكيمبي كاتب ٦–٨ لتر/دقيقة في المدى ده.';
           wE = 'ESAB: تنجستن ' + rs[1] + ' مم وحشو ' + rs[2] + ' مم للسمك ده؛ وكيمبي بيسند القطر ده لنفس مدى الأمبير.';
           wP = 'ميلر: الحديد والستانلس في التيج على DC/DCEN، والألومنيوم على AC.';
+          flowN = Number(rs[5]);
+          if (metal === 'ss') { wA = 'مفيش جدول ستانلس مخصوص في المصدر ده؛ الأرقام من جدول ESAB للحديد ومستخدمة هنا كتقريب للستانلس — راجع كتالوج السلك بتاعك قبل الشغل.'; }
         }
         wG = 'كيمبي: جداول التيج كلها على الأرجون، ومفيش خلطة في التيج.';
       } else if (proc === 'mig') {
@@ -7905,6 +7912,7 @@ if (typeof module !== 'undefined') module.exports = CRIT;
         wF = (ampsN <= 180 ? 'لينكولن: الترانسفر القصير ١٢–١٧ لتر/دقيقة.' : 'لينكولن: الـ spray ١٧–٢١ لتر/دقيقة.');
         wE = 'ميلر: السلك ' + wire[0] + ' مم بيغطي من ' + wire[1] + ' لـ ' + wire[2] + ' أمبير على المعدن ده.';
         wP = 'لينكولن: جداول السيتو كلها متحسبة على DCEP (القطب موجب).';
+        flowN = (ampsN <= 180 ? 12 : 17);
       } else {
         var rod = VS(p, 'wsRod'), ra2 = null;
         for (var j = 0; j < SMAW.length; j++) { if (SMAW[j][0] === rod) ra2 = SMAW[j]; }
@@ -7920,6 +7928,7 @@ if (typeof module !== 'undefined') module.exports = CRIT;
         wF = 'مفيش غاز، فمفيش تدفق.';
         wE = 'قطر القضيب هو اللي بيحدد الأمبير في الكهربا العادية.';
         wP = 'ESAB OK 46.00: القضيب ده بيشتغل على AC أو DC بأي قطب.';
+        flowN = 0;
         extra = '<p class="note">في الكهربا العادية الأمبير بيتبع قطر القضيب مش السمك. السمك اللي كتبته (' + t + ' مم) بيقولك تجيب قضيب قد إيه — شوف جدول الأقطار تحت واختار القطر من «متقدم».</p>';
       }
 
@@ -7940,6 +7949,22 @@ if (typeof module !== 'undefined') module.exports = CRIT;
           ['غاز', gas, proc === 'sma' ? 'مفيش غاز في الكهربا العادية' : 'نوع الغاز اللي الكتالوج بيحدده للمعدن ده']
         ])
         + '<p class="note">الأسعار والكميات مش هنا؛ دي مقاسات ونوعيات تشتريها. حساب كمية الغاز محتاج وقت اللحام الفعلي.</p>');
+
+      if (flowN > 0) {
+        var tMin = V(p, 'wsTime'), cylL = V(p, 'wsCyl'), prBar = V(p, 'wsPress');
+        var litres = flowN * tMin;
+        var cap = cylL * prBar;
+        var cyls = cap > 0 ? Math.ceil(litres / cap) : 0;
+        h += card('كمية الغاز',
+          tbl(['البند', 'القيمة'], [
+            ['تدفق الغاز', flowN + ' لتر/دقيقة'],
+            ['وقت اللحام', tMin + ' دقيقة'],
+            ['الغاز المطلوب', f1(litres) + ' لتر'],
+            ['سعة الأسطوانة', cylL + ' لتر × ' + prBar + ' بار = ' + f1(cap) + ' لتر غاز'],
+            ['عدد الأسطوانات', cyls]
+          ])
+          + '<p class="note">الغاز باللتر = التدفق × وقت اللحام. والسعة = حجم الأسطوانة × الضغط المكتوب عليها. الحساب على التدفق الأقل في المدى.</p>');
+      }
 
       h += card('خد بالك',
         ul([
@@ -8008,13 +8033,228 @@ if (typeof module !== 'undefined') module.exports = CRIT;
         wset_wsProc: 'نوع اللحام: أرغون TIG أو سيتو MIG-CO2 أو كهربا عادية؛ النوع بيحدد الغاز والقطبية',
         wset_wsMetal: 'المعدن: الحديد والستانلس على DC في التيج، والألومنيوم على AC؛ وفي السيتو الغاز بيتغير بالمعدن',
         wset_wsT: 'سمك الشغلة بالمليمتر؛ منه بيطلع الأمبير والقطب وتدفق الغاز',
-        wset_wsRod: 'قطر قضيب الكهربا العادية؛ الأمبير بيتبع القطر ده مش السمك'
+        wset_wsRod: 'قطر قضيب الكهربا العادية؛ الأمبير بيتبع القطر ده مش السمك',
+        wset_wsTime: 'وقت اللحام الفعلي بالدقايق؛ منه بتطلع كمية الغاز باللتر',
+        wset_wsCyl: 'حجم أسطوانة الغاز باللتر (الرقم اللي على الأسطوانة)',
+        wset_wsPress: 'ضغط الأسطوانة بالبار زي ما هو مكتوب عليها؛ سعة الغاز = الحجم × الضغط'
       },
       outputs: ['الأمبير', 'نوع الغاز', 'تدفق الغاز', 'القطب / السلك', 'سرعة السلك', 'القطبية', 'خام — كام أشتري'],
       extras: ['الجداول والمصادر']
     };
   }, 0);
  } catch (e) { window.__WSET_ERR = (e && e.message) || String(e); }
+})();
+
+// ===== v2.8: كنبة وكرسي بقضبان منحنية (من صور أحمد) =====
+// إطار ماسورة مستطيمة + قضبان مدورة بتطلع من عارضة الجلوس وتنحني فوق وتنزل الناحية التانية.
+// كل الأرقام بتتحسب من المقاسات المكتوبة، ومفيش مقاس منقول من الصور.
+(function () {
+  var U = UI2, V = U.V, VS = U.VS;
+  var CV = window.__CRIT_VIEWS || (window.__CRIT_VIEWS = []);
+  function f1(x) { return (Math.round(x * 10) / 10).toString(); }
+  function r0(x) { return String(Math.round(x)); }
+  function card(t, b) { return '<div class="card"><h2>' + t + '</h2>' + b + '</div>'; }
+  function tbl(head, rows) { return '<table><tr>' + head.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr>' + rows.map(function (r) { return '<tr>' + r.map(function (v) { return '<td>' + v + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>'; }
+  function warns(list) { list = list.filter(Boolean); if (!list.length) return ''; return '<div class="card" style="border-color:#e0a020"><h2 style="color:#c07a00">خد بالك</h2><ul style="margin:0;padding-inline-start:18px;font-size:14px;line-height:1.8">' + list.map(function (w) { return '<li>' + w + '</li>'; }).join('') + '</ul></div>'; }
+  function notes(list) { return card('المفترض في الحساب', '<ul style="margin:0;padding-inline-start:18px;font-size:14px;line-height:1.8">' + list.map(function (w) { return '<li>' + w + '</li>'; }).join('') + '</ul>'); }
+  function box(title, inner) { return '<details class="det"><summary>' + title + '</summary>' + inner + '</details>'; }
+  function row2(p) { return '<div class="row2"><button class="btn line" id="' + p + 'Print">طباعة 1:1</button><button class="btn alt" id="' + p + 'Share">إرسال واتساب</button></div>'; }
+  function bad(out, msg) { out.innerHTML = '<div class="card"><h2>راجع المقاسات</h2><p class="note">' + msg + '</p></div>'; out.scrollIntoView({ behavior: 'smooth' }); }
+  function fin(p, out, h, svgId, txt) {
+    out.innerHTML = h;
+    var b = document.getElementById(p + 'Print'); if (b) b.onclick = function () { printSvg(svgId); };
+    var s = document.getElementById(p + 'Share');
+    if (s) s.onclick = function () { window.open('https://wa.me/?text=' + encodeURIComponent(txt + '\n- تطوير وتصميم: أحمد حنفي'), '_blank'); };
+    out.scrollIntoView({ behavior: 'smooth' });
+  }
+
+  var F = [
+    { id: 'sfKind', label: 'النوع', sw: 1, full: true, val: 'c3', opts: [['c3', 'كنبة ٣'], ['c2', 'كنبة مقعدين'], ['c1', 'كرسي مفرد']] },
+    { id: 'sfW', label: 'العرض (سم)', val: 180 },
+    { id: 'sfD', label: 'العمق (سم)', val: 80 },
+    { id: 'sfH', label: 'الارتفاع (سم)', val: 78 },
+    { id: 'sfSeat', label: 'ارتفاع الجلوس (سم)', val: 42, adv: true },
+    { id: 'sfArm', label: 'ارتفاع المسند (سم)', val: 60, adv: true },
+    { id: 'sfBar', label: 'قطر القضيب (مم)', val: 10, adv: true },
+    { id: 'sfSp', label: 'المسافة بين القضبان (سم)', val: 12, adv: true },
+    { id: 'sfR', label: 'نصف قطر الانحناء فوق (سم)', val: 6, adv: true },
+    { id: 'sfTw', label: 'عرض الماسورة (مم)', val: 40, adv: true },
+    { id: 'sfTh', label: 'ارتفاع الماسورة (مم)', val: 20, adv: true },
+    { id: 'sfWall', label: 'سمك الماسورة (مم)', val: 1.5, adv: true },
+    { id: 'sfWaste', label: 'نسبة الهدر (٪)', val: 10, adv: true }
+  ];
+
+  function frontSvg(o, id) {
+    var W = o.W, H = o.H, seat = o.seatH, arm = o.armH, R = o.R;
+    var padL = 120, padR = 190, padT = 96, padB = 120;
+    var w = W + padL + padR, h = H + padT + padB;
+    var fs = Math.max(20, Math.round(W / 30));
+    var x0 = padL, yFloor = padT + H, ySeat = yFloor - seat, yArm = yFloor - arm, yTop = yFloor - H;
+    var s = '<svg id="' + id + '" viewBox="0 0 ' + w + ' ' + h + '" width="100%" style="max-height:520px">';
+    // الأرض
+    s += '<line x1="' + (x0 - 60) + '" y1="' + yFloor + '" x2="' + (x0 + W + 40) + '" y2="' + yFloor + '" stroke="#263238" stroke-width="2.4"/>';
+    // الأرجل
+    s += '<path d="M' + (x0 + 30) + ' ' + ySeat + ' L' + x0 + ' ' + yFloor + '" stroke="#263238" stroke-width="7" stroke-linecap="round"/>'
+      + '<path d="M' + (x0 + W - 30) + ' ' + ySeat + ' L' + (x0 + W) + ' ' + yFloor + '" stroke="#263238" stroke-width="7" stroke-linecap="round"/>';
+    // عارضة الجلوس
+    s += '<rect x="' + x0 + '" y="' + (ySeat - 16) + '" width="' + W + '" height="16" fill="#cfd8dc" stroke="#263238" stroke-width="1.6"/>';
+    // وسادة الجلوس
+    s += '<rect x="' + (x0 + 10) + '" y="' + (ySeat - 16 - 80) + '" width="' + (W - 20) + '" height="80" rx="10" fill="#ffe9b0" stroke="#c07a00" stroke-width="1.6"/>';
+    // وسادة الظهر: من فوق وسادة الجلوس لحد عارضة المسند بالظبط
+    var bcW = Math.max(110, W * 0.22);
+    var yCushTop = ySeat - 16 - 80;
+    s += '<rect x="' + (x0 + 10) + '" y="' + yArm + '" width="' + bcW + '" height="' + Math.max(24, yCushTop - yArm) + '" rx="8" fill="#ffe9b0" stroke="#c07a00" stroke-width="1.6" opacity=".85"/>';
+    // القضيب: قطعة واحدة — من عارضة الجلوس لفوق، انحناء ١٨٠° فوق الوسادة، ونزول لعارضة المسند. مرسوم فوق الوسايد عشان يبان
+    var xb = x0 + 40, yArmRail = yArm;
+    s += '<path d="M' + xb + ' ' + (ySeat - 16) + ' L' + xb + ' ' + (yTop + R) + ' A' + R + ' ' + R + ' 0 0 1 ' + (xb + 2 * R) + ' ' + (yTop + R) + ' L' + (xb + 2 * R) + ' ' + yArmRail + '" fill="none" stroke="#546e7a" stroke-width="5" stroke-linecap="round"/>';
+    // عارضة المسند
+    s += '<rect x="' + (xb - 10) + '" y="' + yArmRail + '" width="' + (2 * R + 20) + '" height="10" fill="#cfd8dc" stroke="#263238" stroke-width="1.4"/>';
+    // خطوط المقاسات — على يمين الرسمة، والنص جنبها شمال الخط
+    var xd = x0 + W + 70;
+    function vdim(y1, y2, label, col) {
+      var t = '<line x1="' + xd + '" y1="' + y1 + '" x2="' + xd + '" y2="' + y2 + '" stroke="' + col + '" stroke-width="1.6"/>'
+        + '<line x1="' + (xd - 10) + '" y1="' + y1 + '" x2="' + (xd + 10) + '" y2="' + y1 + '" stroke="' + col + '" stroke-width="1.6"/>'
+        + '<line x1="' + (xd - 10) + '" y1="' + y2 + '" x2="' + (xd + 10) + '" y2="' + y2 + '" stroke="' + col + '" stroke-width="1.6"/>'
+        + '<text x="' + (xd + 14) + '" y="' + (y1 + Math.round(fs * 0.9)) + '" font-size="' + Math.round(fs * 0.8) + '" font-weight="700" fill="' + col + '">' + label + '</text>';
+      return t;
+    }
+    s += vdim(yTop, yFloor, 'الارتفاع ' + r0(H), '#e8590c');
+    s += vdim(ySeat, yFloor, 'جلوس ' + r0(seat), '#546e7a');
+    s += vdim(yArm, yFloor, 'مسند ' + r0(arm), '#546e7a');
+    // العرض (العمق) فوق
+    s += '<text x="' + (x0 + W / 2) + '" y="' + (padT - 44) + '" text-anchor="middle" font-size="' + fs + '" font-weight="700" fill="#e8590c">العمق ' + r0(W) + ' مم</text>';
+    s += '<line x1="' + x0 + '" y1="' + (padT - 28) + '" x2="' + (x0 + W) + '" y2="' + (padT - 28) + '" stroke="#e8590c" stroke-width="1.4"/>';
+    // التسمية تحت — جوه الـviewBox
+    s += '<text x="' + (w / 2) + '" y="' + (h - 34) + '" text-anchor="middle" font-size="' + Math.round(fs * 0.7) + '" font-weight="700" fill="#546e7a">قضيب ø' + r0(o.bar) + ' — انحناء ١٨٠° — ' + o.n + ' قضيب بمسافة ' + r0(o.sp) + '</text>';
+    s += '</svg>';
+    return s;
+  }
+  function planSvg(o, id) {
+    var W = o.W, D = o.D, pad = 40, w = W + pad * 2, h = D + pad * 2 + 44;
+    var cx = w / 2, cy = pad + D;
+    var s = '<svg id="' + id + '" viewBox="0 0 ' + w + ' ' + h + '" width="100%" style="max-height:320px">';
+    s += '<path d="M' + (cx - W / 2) + ' ' + cy + ' A' + (W / 2) + ' ' + D + ' 0 0 1 ' + (cx + W / 2) + ' ' + cy + '" fill="none" stroke="#546e7a" stroke-width="2.4"/>';
+    s += '<line x1="' + (cx - W / 2) + '" y1="' + cy + '" x2="' + (cx + W / 2) + '" y2="' + cy + '" stroke="#263238" stroke-width="2.4"/>';
+    for (var i = 0; i < o.n; i++) {
+      var a = Math.PI - (i + 0.5) * (Math.PI / o.n);
+      var x = cx + Math.cos(a) * (W / 2), y = cy - Math.sin(a) * D;
+      s += '<circle cx="' + f1(x) + '" cy="' + f1(y) + '" r="3.2" fill="#e8590c"/>';
+    }
+    s += '<text x="' + cx + '" y="' + (h - 12) + '" text-anchor="middle" font-size="18" font-weight="700" fill="#e8590c">المسقط الأفقي — القضبان على القوس</text>';
+    s += '</svg>';
+    return s;
+  }
+
+  U.defView({
+    id: 'sofa', title: 'كنبة وكرسي — قضبان منحنية',
+    icon: '<g fill="none" stroke="#b8780a" stroke-width="2.4" stroke-linejoin="round"><path d="M8 26 Q20 8 32 26" stroke="#546e7a"/><path d="M22 26 Q34 8 46 26" stroke="#546e7a"/><path d="M36 26 Q48 8 60 26" stroke="#546e7a"/><rect x="8" y="30" width="52" height="7" rx="2"/><path d="M12 37 V54 M56 37 V54" stroke-width="2.6"/></g>',
+    fields: F,
+    hint: 'النوع والعرض والعمق والارتفاع على الوش، والباقي في متقدم. المقاسات بالسنتيمتر والقص بالمللي.',
+    diag: '<path d="M40 150 L60 60" stroke="#546e7a" stroke-width="3"/>'
+      + '<path d="M60 60 Q90 30 120 60" fill="none" stroke="#546e7a" stroke-width="3"/>'
+      + '<path d="M120 60 L140 150" stroke="#546e7a" stroke-width="3"/>'
+      + '<text x="90" y="176" text-anchor="middle" font-size="13" font-weight="700" fill="#e8590c">قضيب مدور ينحني فوق</text>'
+      + '<path d="M36 150 H144" stroke="#263238" stroke-width="4"/>'
+      + '<text x="90" y="26" text-anchor="middle" font-size="12" font-weight="700" fill="#546e7a">نصف القطر R</text>',
+    calc: function (p, out) {
+      var kind = VS(p, 'sfKind');
+      var W = V(p, 'sfW') * 10, D = V(p, 'sfD') * 10, H = V(p, 'sfH') * 10;
+      var seatH = V(p, 'sfSeat') * 10, armH = V(p, 'sfArm') * 10;
+      var bar = V(p, 'sfBar'), sp = V(p, 'sfSp') * 10, R = V(p, 'sfR') * 10;
+      var tw = V(p, 'sfTw'), th = V(p, 'sfTh'), wall = V(p, 'sfWall'), waste = V(p, 'sfWaste');
+      if (!(W > 300 && D > 300 && H > 400)) { bad(out, 'العرض والعمق والارتفاع لازم يكونوا أكبر من الصفر وبمقاس معقول.'); return; }
+      if (armH >= H) { bad(out, 'ارتفاع المسند لازم يبقى أوطى من الارتفاع الكلي.'); return; }
+      if (seatH >= armH) { bad(out, 'ارتفاع الجلوس لازم يبقى أوطى من المسند.'); return; }
+      if (R * 2 > H - armH + 2 * R) { bad(out, 'نصف قطر الانحناء كبير على ارتفاع الظهر.'); return; }
+      if (sp < bar * 2) { bad(out, 'المسافة بين القضبان صغيرة على قطر القضيب.'); return; }
+
+      var Rw = (W - tw) / 2;                 // نصف قطر القوس في المسقط الأفقي
+      var arc = Math.PI * Rw;                // طول القوس اللي القضبان بتقف عليه
+      var n = Math.max(3, Math.round(arc / sp) + 1);
+      var spAct = arc / (n - 1);
+      var upBack = H - seatH - R;            // القضيب طالع من الجلوس لفوق لحد بداية الانحناء
+      var overTop = Math.PI * R;             // الانحناء فوق (نص دايرة)
+      var downArm = armH - seatH - R;        // نازل الناحية التانية لحد المسند
+      if (downArm < 0) { bad(out, 'نصف قطر الانحناء أكبر من فرق المسند عن الجلوس.'); return; }
+      var barLen = upBack + overTop + downArm;
+      var barTot = n * barLen / 1000 * (1 + waste / 100);      // متر
+      var barsNeeded = Math.ceil(barTot / 6);
+
+      var legH = seatH * 1.02;
+      var seatLong = W - 2 * tw, seatShort = D - 2 * tw;
+      var topArc = arc;
+      var tubeTot = (4 * legH + 2 * seatLong + 2 * seatShort + topArc) / 1000 * (1 + waste / 100);
+      var tubesNeeded = Math.ceil(tubeTot / 6);
+
+      var seatCushW = W - 2 * tw, seatCushD = D - 2 * tw;
+      var backCushL = arc, backCushH = H - armH;
+      var fabric = (seatCushW * seatCushD + backCushL * backCushH) / 1e6;
+
+      var kinds = { c3: 'كنبة ٣', c2: 'كنبة مقعدين', c1: 'كرسي مفرد' };
+      var h = card('الرسمة — ' + kinds[kind], frontSvg({ W: D, H: H, seatH: seatH, armH: armH, R: R, n: n, sp: spAct, bar: bar }, p + 'Svg'));
+      h += card('الرسمة من فوق — توزيع القضبان', planSvg({ W: W, D: D, n: n }, p + 'Svg2'));
+
+      h += card('خام — كام أشتري',
+        tbl(['الخام', 'الطول الكلي (م)', 'عدد الأسياخ ٦ م', 'ملاحظة'], [
+          ['قضيب مدور ø' + r0(bar), f1(barTot), barsNeeded, n + ' قضيب × ' + r0(barLen) + ' مم'],
+          ['ماسورة ' + r0(tw) + '×' + r0(th) + ' مم', f1(tubeTot), tubesNeeded, 'إطار وأرجل وقوس علوي']
+        ])
+        + '<p class="note">الطول الكلي بعد زيادة هدر ' + r0(waste) + '٪. عدد الأسياخ مقرّب لفوق على سيخ ٦ متر.</p>');
+
+      h += card('القماش والوسايد',
+        tbl(['القطعة', 'المقاس', 'المساحة (م²)'], [
+          ['وسادة الجلوس', r0(seatCushW) + '×' + r0(seatCushD) + ' مم', f1(seatCushW * seatCushD / 1e6)],
+          ['وسادة الظهر', r0(backCushL) + '×' + r0(backCushH) + ' مم', f1(backCushL * backCushH / 1e6)],
+          ['الإجمالي', '—', f1(fabric)]
+        ])
+        + '<p class="note">القماش مش داخل قائمة قص الحديد. المساحة دي للوش بس، من غير زيادة الخياطة.</p>');
+
+      h += warns([
+        n * (barLen) / 1000 > 6 ? 'القضبان مجموعها ' + f1(barTot) + ' متر؛ لو بتشتري أسياخ ٦ متر هتحتاج ' + barsNeeded + ' سيخ.' : '',
+        spAct < bar * 3 ? 'المسافة بين القضبان ' + r0(spAct) + ' مم قريبة؛ هتصعّب اللحام والدهان.' : '',
+        R < bar * 2 ? 'نصف قطر الانحناء صغير على قطر القضيب؛ الانحناء هيتكسر أو يتشدّ.' : '',
+        'الانحناء بيتعمل على بندر؛ لفّة واحدة لكل قضيب بنفس نصف القطر عشان يطلعوا متساويين.',
+        'لحام القضبان على إطار رفيع بيلوي الإطار؛ لحّم بالتناوب من النص للطرفين.'
+      ]);
+
+      h += box('تفاصيل: قائمة القص وطريقة الشغل',
+        card('قائمة القص',
+          tbl(['القطعة', 'الطول (مم)', 'الانحناء', 'العدد'], [
+            ['قضيب الظهر', r0(barLen), 'انحناء ١٨٠° نصف قطر ' + r0(R), n],
+            ['رجل', r0(legH), 'مستقيم (مايل للبره)', 4],
+            ['عارضة جلوس — طول', r0(seatLong), 'مستقيم', 2],
+            ['عارضة جلوس — عرض', r0(seatShort), 'مستقيم', 2],
+            ['قوس علوي', r0(topArc), 'مقوّس على نصف قطر ' + r0(Rw), 1]
+          ]))
+        + card('التباعد',
+          tbl(['البند', 'القيمة'], [
+            ['طول القوس في المسقط', r0(arc) + ' مم'],
+            ['عدد القضبان', n],
+            ['المسافة الفعلية بين قضبان', r0(spAct) + ' مم'],
+            ['الفرجة الصافية', r0(spAct - bar) + ' مم']
+          ]))
+        + notes([
+          'القضيب بيتحسب: طالع من عارضة الجلوس ' + r0(upBack) + ' مم + انحناء فوق ' + r0(overTop) + ' مم + نازل للمسند ' + r0(downArm) + ' مم.',
+          'القوس العلوي في المسقط نصف دايرة على نصف قطر ' + r0(Rw) + ' مم (العرض ناقص الماسورة ÷ ٢).',
+          'الأرجل مايلة للبره، فطولها +٢٪ على ارتفاع الجلوس.',
+          'مفيش مقاس هنا منقول من صورة؛ كل رقم خارج من العرض والعمق والارتفاع اللي كتبتهم.'
+        ])
+        + card('ترتيب اللحام',
+          '<ul style="margin:0;padding-inline-start:18px;font-size:14px;line-height:1.8">'
+          + '<li>قص إطار الجلوس، واتأكد من القطرين قبل اللحام.</li>'
+          + '<li>لحّم الأرجل الأربعة على الإطار، واتأكد إنه مش بيتمايل.</li>'
+          + '<li>ثبّت القوس العلوي على ارتفاع ' + r0(H - R) + ' مم من الأرض.</li>'
+          + '<li>ابدأ القضبان من النص وامشي للطرفين بالتناوب عشان الإطار ما يلتويش.</li>'
+          + '<li>بعد اللحام: صنفرة، ثم دهان مطفي أسود.</li>'
+          + '</ul>'));
+
+      h += row2(p);
+      fin(p, out, h, p + 'Svg', kinds[kind] + ' ' + r0(W) + '×' + r0(D) + '×' + r0(H) + ' مم\n' + n + ' قضيب ø' + r0(bar) + ' طول ' + r0(barLen) + ' مم\nماسورة ' + r0(tw) + '×' + r0(th) + ' بطول ' + f1(tubeTot) + ' م');
+    }
+  });
+
+  document.querySelector('#v-home .grid').appendChild(U.DEF.sofa.tile);
+  CV.push({ id: 'sofa', kind: 'furn', title: 'كنبة وكرسي — قضبان منحنية', fields: F.map(function (f) { return f.id; }) });
 })();
 
 // ===== index screen =====
@@ -8628,6 +8868,9 @@ drawEccDiag = function () {
     + '<li>كل الأرقام من كتالوج مصنع مسمّى، واسم المصدر وإصداره مطبوع تحت كل جدول.</li>'
     + '<li>جدول «أختار سلك إيه؟» بيجمع الأنواع كلها في مكان واحد.</li>'
     + '<li>تمريرة التبسيط بدأت بالأبواب (٢٠ تصميم): الرسمة الأول، وبعدها خام — كام أشتري، وكل التفاصيل في «تفاصيل» مقفولة.</li>'
+    + '<li>قسم جديد: ضبط المكنة — أمبير وغاز ونوع الغاز وقطب وسلك وسرعة سلك لكل نوع لحام ومعدن وسمك، من جداول ESAB ولينكولن وميلر، واسم المصدر وإصداره تحت كل جدول.</li>'
+    + '<li>ستانلس التيج مكتوب عليه إنه تقريب من جدول الحديد لحد ما يبقى فيه جدول ستانلس في المصدر، وكمية الغاز باللتر جوه «متقدم». </li>'
+    + '<li>شاشة كنبة وكرسي قضبان منحنية: عدد القضبان وطول القضيب ونصف قطر الانحناء والماسورة وخام الشرا، وقسم مرجعي لعربية الكمرة بالكتالوج من غير أي حساب أحمال.</li>'
     + '<li>عدلنا الإصدار ل٢٫٨ وغيرنا نسخة الكاش عشان التحديث يوصل للموبايل.</li>'
     + '</ul>';
 
@@ -9226,7 +9469,7 @@ window.__TEACHING = {"frustum":{"line":"فرد مسلوب مركزي من قطر
     function chk(c, m) { R.checks++; if (!c) { R.ok = false; R.errs.push(m); } }
     var VW = window.__CRIT_VIEWS || [], VIEWS = window.views || [];
     var NEW = VW.filter(function (v) { return v.kind === 'furn' || v.kind === 'win' || v.kind === 'ref'; });
-    chk(NEW.length === 33, 'new views: ' + NEW.length);
+    chk(NEW.length === 34, 'new views: ' + NEW.length);
     NEW.forEach(function (v) {
       chk(VIEWS.indexOf(v.id) >= 0, 'view missing: ' + v.id);
       try { var a = window.__INTRO.analyse(v.id); chk(!!a.line, 'no intro ' + v.id); } catch (e) { chk(false, v.id + ' intro: ' + e.message); }
