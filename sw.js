@@ -1,11 +1,23 @@
 // غيّر رقم النسخة ده مع كل تحديث عشان الموبايل يستبدل النسخة القديمة
-const VERSION = 'v3.0-2026-12-09';
+const VERSION = 'v3.5-2026-12-21';
 const CACHE = 'hesabat-elmoallem-' + VERSION;
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-180.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', (e) => {
-  self.skipWaiting();
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)));
+  // مفيش skipWaiting هنا: النسخة الجديدة تستنى في الدور
+  // لحد ما المستخدم يدوس «تحديث» في الشريط اللي فوق.
+  // كل ملف لوحده: لو ملف ناقص على السيرفر (manifest أو أيقونة) الكاش يشتغل بالباقي
+  // بدل ما التركيب كله يفشل وتضيع الأوفلاين.
+  e.waitUntil(
+    caches.open(CACHE).then((c) =>
+      Promise.allSettled(FILES.map((f) => c.add(new Request(f, { cache: 'reload' }))))
+    )
+  );
+});
+
+// البرنامج بيبعت الرسالة دي لما المستخدم يدوس «تحديث»
+self.addEventListener('message', (e) => {
+  if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
 self.addEventListener('activate', (e) => {
